@@ -27,7 +27,7 @@ body {
   line-height: 1.65;
 }
 
-/* Organiza la cabecera con un azul más intenso y texto blanco para mantener el contraste. */
+/* Organiza la cabecera con fondo negro y texto blanco para mantener el contraste. */
 .site-header-wrap {
   display: flex;
   align-items: center;
@@ -35,7 +35,7 @@ body {
   gap: 37px;
   padding: 28px max(37px, calc((100% - 1120px) / 2)) 44px;
   color: #fff;
-  background: #2879a8;
+  background: #000;
 }
 
 /* Da formato al título principal de la cabecera y adapta su tamaño a la pantalla. */
@@ -393,19 +393,19 @@ button:hover {
   color: #fff;
 }
 
-/* Mantiene el pie centrado con un azul intenso a juego con la cabecera. */
+/* Mantiene el pie centrado con fondo negro a juego con la cabecera. */
 footer {
   padding: 18px 24px;
   color: #fff;
-  background: #2879a8;
-  border-top: 1px solid #1f668f;
+  background: #000;
+  border-top: 1px solid #222;
   text-align: center;
 }
 
 /* Elimina el margen del párrafo del pie de página. */
 footer p {
   margin: 0;
-  color:aliceblue
+  color: #fff;
 }
 
 /* Adapta la distribución y los espacios para pantallas de hasta 680 píxeles. */
