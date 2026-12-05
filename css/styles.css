@@ -77,377 +77,243 @@ nav {
 nav ul {
   display: flex;
   flex-wrap: nowrap;
-  gap: 3px;
-  margin: 0;
-  padding: 8px;
-  list-style: none;
-}
-
-/* Reparte por igual el espacio disponible entre las opciones de navegación. */
-nav li {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Convierte cada enlace de navegación en un botón de texto centrado. */
-nav a {
-  display: block;
-  padding: 10px 16px;
-  border-radius: 9px;
-  color: var(--green-dark);
-  font-weight: 600;
-  text-align: center;
-  text-decoration: none;
-  transition: background-color 160ms ease, color 160ms ease;
-}
-
-/* Resalta los enlaces cuando se pasa el cursor o se llega a ellos con el teclado. */
-nav a:hover,
-nav a:focus-visible {
-  background: var(--green-light);
-  outline: none;
-}
-
-/* Da formato de tarjeta a los artículos, con espacio interior, borde y sombra. */
-article {
-  padding: clamp(22px, 4vw, 42px);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
-/* Unifica el color y el interlineado de los encabezados. */
-h1,
-h2,
-h3,
-h4 {
-  color: var(--green-dark);
-  line-height: 1.25;
-}
-
-/* Elimina el espacio superior de los encabezados dentro de los artículos. */
-article h1,
-article h2,
-article h3 {
-  margin-top: 0;
-}
-
-/* Coloca en fila los elementos de cada fila flexible y separa sus columnas. */
-.row.flex {
-  display: flex;
-  align-items: center;
-  gap: 32px;
-  margin-bottom: 28px;
-}
-
-/* Evita dejar espacio inferior después de la última fila flexible. */
-.row.flex:last-child {
-  margin-bottom: 0;
-}
-
-/* Da a las columnas un efecto de cristal translúcido sin perder legibilidad. */
-.column {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 24px;
-  border: 1px solid rgb(36 92 67 / 15%);
-  border-radius: 14px;
-  background: rgb(228 238 229 / 62%);
-  box-shadow: 0 8px 24px rgb(34 57 42 / 7%), inset 0 1px rgb(255 255 255 / 80%);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  transition: background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
-}
-
-.column:hover {
-  background: rgb(228 238 229 / 78%);
-  box-shadow: 0 12px 28px rgb(34 57 42 / 11%), inset 0 1px rgb(255 255 255 / 90%);
-  transform: translateY(-2px);
-}
-
-/* Ajusta las imágenes de las columnas y la imagen de Pontons al ancho disponible. */
-.column img,
-.imatge-pontons {
-  display: block;
-  width: 100%;
-  max-height: 420px;
-  border-radius: 12px;
-  object-fit: cover;
-}
-
-/*
-  La columna experience-images contiene las dos fotos de experiencia.
-  La convertimos en una cuadrícula para poder colocar las imágenes una junto a otra
-  cuando hay espacio y en una sola columna cuando la pantalla es más estrecha.
-*/
-.experience-images {
-  /* Activa la distribución en cuadrícula para las imágenes hijas. */
-  display: grid;
-  /*
-    Crea tantas columnas como quepan. Cada columna intenta medir al menos 220px
-    y comparte el espacio disponible (1fr). Si no caben dos, queda una sola.
-  */
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  /* Alinea verticalmente las imágenes dentro de las celdas de la cuadrícula. */
-  align-items: center;
-  /* Deja 16px de separación entre las dos fotos. */
-  gap: 16px;
-}
-
-.experience-images img {
-  /* La imagen puede ocupar todo el ancho de su celda, sin salirse de ella. */
-  width: 100%;
-  /* Calcula la altura automáticamente para conservar la proporción original. */
-  height: auto;
-  /* Anula el límite de altura de la regla general de imágenes (.column img). */
-  max-height: none;
-  /* Muestra la foto completa en lugar de recortar sus bordes. */
-  object-fit: contain;
-}
-
-/* Centra los elementos de la fila de imágenes de la página de inicio. */
-.home-image-row {
-  justify-content: center;
-}
-
-/* Permite que la imagen principal de inicio alcance una altura máxima mayor. */
-.home-image-row .imatge-pontons {
-  max-height: 460px;
-}
-
-/* Hace que el elemento con la clase de título ocupe todo el ancho disponible. */
-.titol {
-  width: 100%;
-}
-
-/* Añade sangría a las listas ordenadas y a las listas dentro de los artículos. */
-ol,
-article ul {
-  padding-left: 1.4rem;
-}
-
-/*
-  Este ajuste corrige un problema visual del menú:
-  antes había una regla general que aplicaba margen superior a todos los <li>.
-  Como el nav también usa elementos <li>, la primera opción se desplazaba hacia arriba.
-  Por eso aquí se restringe el margen solo a las listas de contenido dentro de los articles.
-  La navegación principal queda sin ese espacio extra para conservar la alineación correcta.
-*/
-article ul li + li,
-article ol li + li {
-  margin-top: 8px;
-}
-
-nav li + li {
-  margin-top: 0;
-}
-
-/* Crea una cuadrícula de imágenes adaptable al ancho disponible. */
-.gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 16px;
-  margin: 20px 0 30px;
-}
-
-/* Recorta el contenido que sobresalga de cada tarjeta de la galería. */
-.gallery-item {
-  overflow: hidden;
-  border-radius: 12px;
-  background: var(--green-light);
-}
-
-/* Separa el text del contingut visual de cada projecte. */
-.gallery-item-content {
-  padding: 18px;
-}
-
-.gallery-item-content h2 {
-  margin: 0 0 8px;
-  font-size: 1.15rem;
-}
-
-.gallery-item-content p {
-  margin: 0;
-}
-
-/* Mantiene la proporción de las imágenes de la galería y suaviza su ampliación. */
-.gallery-item img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
-  transition: transform 180ms ease;
-}
-
-/* Amplía ligeramente la imagen de la galería al pasar el cursor sobre su enlace. */
-.gallery-item a:hover img {
-  transform: scale(1.04);
-}
-
-/* Organiza los campos del formulario en una columna con separación uniforme. */
-.contact-form {
-  display: grid;
-  gap: 20px;
-}
-
-/* Distribuye los elementos de cada grupo del formulario y dibuja su contorno. */
-fieldset {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-  margin: 0;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-/* Destaca el título de cada grupo de campos del formulario. */
-legend {
-  padding: 0 8px;
-  color: var(--green-dark);
-  font-weight: 700;
-}
-
-/* Coloca la etiqueta y el control de cada campo en una cuadrícula vertical. */
-.grup-input {
-  display: grid;
-  gap: 6px;
-}
-
-/* Da formato coherente a los campos de texto y selectores del formulario. */
-.grup-input input,
-.grup-input select {
-  width: 100%;
-  min-height: 44px;
-  padding: 9px 12px;
-  border: 1px solid #bdcbbf;
-  border-radius: 8px;
-  background: #fff;
-  color: inherit;
-  font: inherit;
-}
-
-/* Señala visualmente el campo que tiene el foco y mejora su accesibilidad. */
-.grup-input input:focus,
-.grup-input select:focus {
-  border-color: var(--green);
-  outline: 3px solid rgb(36 92 67 / 15%);
-}
-
-/* Ordena horizontalmente las opciones del formulario y permite que salten de línea. */
-.opcions-formulari {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-/* Coloca la casilla de condiciones junto a su texto en dos columnas. */
-.grup-condicions {
-  grid-template-columns: auto 1fr;
-  align-items: center;
-}
-
-/* Hace que el mensaje de error del grupo de condiciones ocupe ambas columnas. */
-.grup-condicions .missatge-error {
-  grid-column: 1 / -1;
-}
-
-/* Muestra los mensajes de error con color y tamaño de texto diferenciados. */
-.missatge-error {
-  color: #a23832;
-  font-size: 0.9rem;
-}
-
-/* Alinea los botones del formulario y permite que se distribuyan en varias líneas. */
-.botons-formulari {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-/* Define el aspecto común de los botones y el cursor que indica que son interactivos. */
-button {
-  min-height: 44px;
-  padding: 10px 18px;
-  border: 1px solid var(--green);
-  border-radius: 8px;
-  background: var(--green);
-  color: #fff;
-  font: inherit;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-/* Diferencia el botón de restablecimiento con un fondo claro y texto oscuro. */
-button[type="reset"] {
-  background: #fff;
-  color: var(--green-dark);
-}
-
-/* Oscurece los botones al pasar el cursor para señalar la interacción. */
-button:hover {
-  background: var(--green-dark);
-  color: #fff;
-}
-
-/* Mantiene el pie centrado con fondo negro a juego con la cabecera. */
-footer {
-  padding: 18px 24px;
-  color: #fff;
-  background: #000;
-  border-top: 1px solid #222;
-  text-align: center;
-}
-
-/* Elimina el margen del párrafo del pie de página. */
-footer p {
-  margin: 0;
-  color: #fff;
-}
-
-/* Adapta la distribución y los espacios para pantallas de hasta 680 píxeles. */
-@media (max-width: 680px) {
-  /* Reduce el relleno de la cabecera en pantallas pequeñas. */
-  .site-header-wrap {
-    padding: 22px 20px 38px;
+  :root {
+    color-scheme: dark;
+    font-family: "Bahnschrift", "Arial Narrow", sans-serif;
+    color: #f4f4f1;
+    background: #090909;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    --background: #090909;
+    --surface: #121212;
+    --surface-raised: #181818;
+    --border: #2a2a2a;
+    --muted: #92928d;
+    --accent: #c8fa45;
   }
 
-  /* Reduce el tamaño del escudo en pantallas pequeñas. */
-  .site-crest-header img {
-    width: 80px;
-    height: 80px;
+  * { box-sizing: border-box; }
+
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    margin: 0;
+    background: var(--background);
+    line-height: 1.5;
   }
 
-  /* Aprovecha el ancho móvil y reduce el margen entre las secciones. */
-  body > section {
-    width: min(100% - 24px, 1120px);
-    margin: 16px auto;
+  button, input { font: inherit; }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 72px;
+    padding: 0 max(24px, calc((100% - 1160px) / 2));
+    border-bottom: 1px solid var(--border);
+    background: #0c0c0c;
   }
 
-  /* Distribuye los enlaces de navegación en dos columnas en móvil. */
-  nav ul {
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    color: inherit;
+    font-size: 0.88rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-decoration: none;
+  }
+
+  .brand-mark {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 32px;
+    aspect-ratio: 1;
+    place-items: center;
+    background: var(--accent);
+    color: #111;
+    font-size: 1.1rem;
+    font-weight: 900;
   }
 
-  /* Reduce el relleno y el tamaño de letra de los enlaces en móvil. */
-  nav a {
-    padding: 9px 10px;
-    font-size: 0.92rem;
+  .topbar-note, .eyebrow, .stat-label {
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.11em;
   }
 
-  /* Apila verticalmente las columnas y ajusta la separación entre ellas. */
-  .row.flex {
-    align-items: stretch;
-    flex-direction: column;
+  .dashboard {
+    width: min(1160px, calc(100% - 48px));
+    margin: 0 auto;
+    padding: 58px 0 72px;
+  }
+
+  .intro { margin-bottom: 32px; }
+  .intro .eyebrow { margin: 0 0 12px; color: var(--accent); }
+
+  h1, h2, p { margin-top: 0; }
+
+  h1 {
+    margin-bottom: 10px;
+    font-size: clamp(2.2rem, 5vw, 3.65rem);
+    line-height: 1.05;
+    letter-spacing: 0;
+  }
+
+  h1 span { color: var(--accent); }
+  .intro-copy { margin: 0; color: #a8a8a3; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: 24px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .stat { min-height: 112px; padding: 20px 24px; }
+  .stat + .stat { border-left: 1px solid var(--border); }
+  .stat-label { display: block; margin-bottom: 10px; }
+  .stat strong { font-size: 1.8rem; line-height: 1; }
+  .stat strong small { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+  .stat-highlight strong { color: var(--accent); }
+
+  .content-grid {
+    display: grid;
+    grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.5fr);
+    align-items: start;
+    gap: 24px;
+  }
+
+  .panel { min-width: 0; border: 1px solid var(--border); background: var(--surface); }
+  .form-panel { padding: 24px; }
+  .history-panel { padding: 24px 24px 8px; }
+
+  .panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .panel-heading .eyebrow { margin: 0 0 5px; }
+  .panel-heading h2 { margin: 0; font-size: 1.35rem; letter-spacing: 0; }
+  .heading-mark { color: var(--accent); font-size: 1.8rem; font-weight: 300; }
+  .record-count { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+
+  #workout-form { display: grid; gap: 17px; }
+  .field { display: grid; min-width: 0; gap: 7px; color: #d5d5d0; font-size: 0.84rem; font-weight: 650; }
+  .field > span { display: inline; color: var(--muted); font-weight: 400; }
+  .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+  .field input {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    border: 1px solid #333;
+    border-radius: 2px;
+    outline: none;
+    background: #0d0d0d;
+    color: #f4f4f1;
+  }
+
+  .field input::placeholder { color: #656560; }
+  .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgb(200 250 69 / 14%); }
+  input[type="date"] { color-scheme: dark; }
+
+  .submit-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 48px;
+    margin-top: 3px;
+    border: 1px solid var(--accent);
+    border-radius: 2px;
+    background: var(--accent);
+    color: #10110b;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background-color 140ms ease, transform 140ms ease;
+  }
+
+  .submit-button:hover { background: #d7ff70; transform: translateY(-1px); }
+  .submit-button span { font-size: 1.2rem; line-height: 1; }
+  .submit-button:focus-visible, .delete-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .form-message { min-height: 1.2em; margin: -7px 0 0; color: var(--accent); font-size: 0.8rem; }
+
+  .history-list { min-height: 150px; }
+  .empty-state { padding: 42px 12px; color: var(--muted); text-align: center; }
+  .empty-state strong { display: block; margin-bottom: 5px; color: #e3e3de; font-size: 0.95rem; }
+  .empty-state p { margin: 0; font-size: 0.82rem; }
+
+  .workout-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
     gap: 18px;
+    min-height: 79px;
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+    animation: entry-in 240ms ease both;
   }
 
-  /* Reduce el relleno interior de los artículos en pantallas pequeñas. */
-  article {
-    padding: 22px 18px;
+  .entry-name { overflow: hidden; margin: 0 0 4px; font-size: 0.98rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .entry-details { margin: 0; color: var(--muted); font-size: 0.8rem; }
+  .entry-weight { color: var(--accent); font-size: 1.12rem; font-weight: 800; white-space: nowrap; }
+  .entry-weight small { color: var(--muted); font-size: 0.72rem; font-weight: 500; }
+
+  .delete-button {
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    background: transparent;
+    color: #aaa;
+    font-size: 1.1rem;
+    cursor: pointer;
   }
-}
+
+  .delete-button:hover { border-color: #b65b55; color: #ff8b82; }
+
+  .site-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px max(24px, calc((100% - 1160px) / 2));
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+
+  .site-footer span:first-child { color: #d5d5d0; font-weight: 800; letter-spacing: 0.08em; }
+
+  @keyframes entry-in {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (max-width: 760px) {
+    .dashboard { width: min(100% - 32px, 560px); padding: 42px 0 54px; }
+    .content-grid { grid-template-columns: 1fr; gap: 16px; }
+  }
+
+  @media (max-width: 480px) {
+    .topbar { min-height: 62px; padding: 0 16px; }
+    .topbar-note { font-size: 0.58rem; }
+    .dashboard { width: calc(100% - 28px); padding-top: 34px; }
+    .intro { margin-bottom: 24px; }
+    .intro-copy { max-width: 34ch; font-size: 0.9rem; }
+    .stat { min-height: 92px; padding: 16px 12px; }
+    .stat-label { font-size: 0.56rem; letter-spacing: 0.06em; }
+    .stat strong { font-size: 1.5rem; }
+    .form-panel, .history-panel { padding: 20px 16px; }
+    .workout-entry { grid-template-columns: minmax(0, 1fr) auto 34px; gap: 10px; }
+    .site-footer { flex-direction: column; padding: 18px 16px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+  }

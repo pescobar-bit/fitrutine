@@ -1,48 +1,94 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="css/styles.css">
   <script src="js/script.js" defer></script>
-  <title>CV - Pol Escobar Juarez</title>
+  <meta name="theme-color" content="#090909">
+  <title>FitRutine | Registro de cargas</title>
 </head>
 
 <body>
-  <div class="site-header-wrap">
-    <header class="site-title-header" aria-label="Capçalera de Pontons">
-      <h2>Pol Escobar Juarez</h2>
-    </header>
-    <header class="site-crest-header" aria-label="Escut de Pontons">
-      <img src="img/Pol.png" alt="Pol">
-    </header>
-  </div>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="FitRutine, inicio">
+      <span class="brand-mark" aria-hidden="true">F</span>
+      <span>FITRUTINE</span>
+    </a>
+    <span class="topbar-note">TU PROGRESO, EN DATOS</span>
+  </header>
 
-  <section>
-    <nav id="site-navigation" aria-label="Navegació principal"></nav>
-    <article>
-      <div class="row flex">
-        <div class="column">
-          <h1>Descripció</h1>
-          <p>Em dic Pol Escobar Juarez, tinc 18 anys i he cursat un grau mitjà de Sistemes Microinformàtics i Xarxes. Actualment estic estudiant el cicle formatiu de grau superior de Desenvolupament d'Aplicacions Multiplataforma. M'interessa treballar com a desenvolupador d'aplicacions web o multiplataforma i gestionar bases de dades. Tot i que també estic obert a oportunitats en el sector productiu i en el sector vinivinícola, no obstant vull centrar la meva trajectòria professional en la programació.</p>
-        </div>
-        <div class="column">
-          <h1>Àrees d'interès</h1>
-          <ul>
-            <li>Desenvolupament d'aplicacions web</li>
-            <li>Desenvolupament d'aplicacions multiplataforma</li>
-            <li>Gestió de bases de dades</li>
-            <li>Sistemes microinformàtics i xarxes</li>
-          </ul>
-        </div>
-      </div>
-    </article>
-  </section>
+  <main class="dashboard">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">SEGUIMIENTO DE ENTRENAMIENTO</p>
+      <h1 id="page-title">Control de cargas<span>.</span></h1>
+      <p class="intro-copy">Registra tus ejercicios y sigue tu progreso, entrenamiento a entrenamiento.</p>
+    </section>
 
-  <footer>
-    <p>By Pol Escobar Juarez</p>
-  </footer>
+    <section class="stats" aria-label="Resumen de tus registros">
+      <article class="stat">
+        <span class="stat-label">REGISTROS</span>
+        <strong id="stat-records">0</strong>
+      </article>
+      <article class="stat">
+        <span class="stat-label">EJERCICIOS</span>
+        <strong id="stat-exercises">0</strong>
+      </article>
+      <article class="stat stat-highlight">
+        <span class="stat-label">MAYOR CARGA</span>
+        <strong><span id="stat-max">0</span><small> kg</small></strong>
+      </article>
+    </section>
+
+    <div class="content-grid">
+      <section class="panel form-panel" aria-labelledby="form-title">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">NUEVO REGISTRO</p>
+            <h2 id="form-title">Añadir ejercicio</h2>
+          </div>
+          <span class="heading-mark" aria-hidden="true">+</span>
+        </div>
+        <form id="workout-form">
+          <label class="field field-wide">Ejercicio
+            <input id="exercise" name="exercise" type="text" placeholder="Ej. Press banca" maxlength="60" required>
+          </label>
+          <div class="field-row">
+            <label class="field">Peso <span>(kg)</span>
+              <input id="weight" name="weight" type="number" min="0.1" max="1000" step="0.1" placeholder="60" required>
+            </label>
+            <label class="field">Repeticiones
+              <input id="reps" name="reps" type="number" min="1" max="1000" step="1" placeholder="10" required>
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">Series
+              <input id="sets" name="sets" type="number" min="1" max="100" step="1" value="3" required>
+            </label>
+            <label class="field">Fecha
+              <input id="date" name="date" type="date" required>
+            </label>
+          </div>
+          <button class="submit-button" type="submit"><span aria-hidden="true">+</span> Guardar registro</button>
+          <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="panel history-panel" aria-labelledby="history-title">
+        <div class="panel-heading history-heading">
+          <div>
+            <p class="eyebrow">TU ACTIVIDAD</p>
+            <h2 id="history-title">Historial</h2>
+          </div>
+          <span class="record-count" id="history-count">0 registros</span>
+        </div>
+        <div class="history-list" id="history-list" aria-live="polite"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer"><span>FITRUTINE</span><span>El progreso se construye rep a rep.</span></footer>
 
 </body>
 

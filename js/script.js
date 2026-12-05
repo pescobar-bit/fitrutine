@@ -1,56 +1,128 @@
-// 1) Definimos el menú principal del sitio con las páginas reales que existen en el proyecto.
-// He actualizado los nombres de archivo para que coincidan con los nuevos HTML:
-// - experiencia.html
-// - qualificacions.html
-// - habilitats.html
-// Esto evita que el navegador falle al intentar abrir una ruta que ya no existe.
-const navigationItems = [
-  { href: "index.html", label: "Em Presento" },
-  { href: "experiencia.html", label: "Experiencia laboral" },
-  { href: "qualificacions.html", label: "Qualificacions" },
-  { href: "habilitats.html", label: "Competències" },
-  { href: "galeria.html", label: "Galeria de projectes" },
-  { href: "contacte.html", label: "Envia'm l'oferta aquí" }
-];
+const storageKey = "fitrutine.workouts.v1";
+const form = document.querySelector("#workout-form");
+const historyList = document.querySelector("#history-list");
+const message = document.querySelector("#form-message");
+const dateInput = document.querySelector("#date");
+let workouts = loadWorkouts();
 
-// 2) Localizamos el contenedor del nav en cada página.
-// Este elemento se usa como punto de inserción para crear el menú dinámicamente.
-const navigation = document.querySelector("#site-navigation");
+dateInput.value = new Date().toISOString().slice(0, 10);
+renderWorkouts();
 
-// 3) Si el elemento existe, generamos la estructura del menú con JavaScript.
-// Esto nos permite mantener el HTML más limpio y reutilizar siempre la misma lógica.
-if (navigation) {
-  // 3.1 Creamos la etiqueta <ul> que contendrá cada opción del menú.
-  const list = document.createElement("ul");
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!form.reportValidity()) return;
 
-  // 3.2 Comprobamos la página actual para saber qué enlace debe quedar resaltado.
-  // Se compara la ruta actual con la ruta de cada enlace para detectar la sección activa.
-  const currentPath = window.location.pathname;
-  const currentPage = currentPath.endsWith("/") ? `${currentPath}index.html` : currentPath;
+  const formData = new FormData(form);
+  const workout = {
+    id: crypto.randomUUID(),
+    exercise: String(formData.get("exercise")).trim(),
+    weight: Number(formData.get("weight")),
+    reps: Number(formData.get("reps")),
+    sets: Number(formData.get("sets")),
+    date: String(formData.get("date"))
+  };
 
-  // 3.3 Recorremos cada elemento del menú para crear su enlace y su item de lista.
-  navigationItems.forEach(({ href, label }) => {
-    const item = document.createElement("li");
-    const link = document.createElement("a");
+  workouts.unshift(workout);
+  saveWorkouts();
+  renderWorkouts();
+  form.reset();
+  dateInput.value = new Date().toISOString().slice(0, 10);
+  document.querySelector("#sets").value = "3";
+  document.querySelector("#exercise").focus();
+  message.textContent = "Registro guardado.";
+});
 
-    // Convertimos la ruta relativa a una ruta absoluta para poder compararla bien con currentPage.
-    const targetPage = new URL(href, window.location.href).pathname;
+historyList.addEventListener("click", (event) => {
+  const deleteButton = event.target.closest("[data-delete-id]");
+  if (!deleteButton) return;
 
-    // Establecemos el enlace y el texto visible para el usuario.
-    link.href = href;
-    link.textContent = label;
+  workouts = workouts.filter(({ id }) => id !== deleteButton.dataset.deleteId);
+  saveWorkouts();
+  renderWorkouts();
+  message.textContent = "Registro eliminado.";
+});
 
-    // 3.4 Si la página actual coincide con este enlace, añadimos la clase 'active'.
-    // Esta clase se usa luego en CSS para mostrar el enlace seleccionado como activo.
-    if (targetPage === currentPage) {
-      link.classList.add("active");
-      link.setAttribute("aria-current", "page");
-    }
+function loadWorkouts() {
+  try {
+    const storedWorkouts = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    if (!Array.isArray(storedWorkouts)) return [];
+    return storedWorkouts.filter((workout) =>
+      workout && typeof workout.id === "string" && typeof workout.exercise === "string" &&
+      Number.isFinite(workout.weight) && Number.isFinite(workout.reps) &&
+      Number.isFinite(workout.sets) && typeof workout.date === "string"
+    );
+  } catch {
+    return [];
+  }
+}
 
-    item.append(link);
-    list.append(item);
-  });
+function saveWorkouts() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(workouts));
+  } catch {
+    message.textContent = "No se pudo guardar en este navegador.";
+  }
+}
 
-  // 3.5 Insertamos la lista completa dentro del nav.
-  navigation.append(list);
+function renderWorkouts() {
+  historyList.replaceChildren();
+  document.querySelector("#stat-records").textContent = String(workouts.length);
+  document.querySelector("#stat-exercises").textContent = String(new Set(workouts.map(({ exercise }) => exercise.toLowerCase())).size);
+  document.querySelector("#stat-max").textContent = workouts.length
+    ? new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 }).format(Math.max(...workouts.map(({ weight }) => weight)))
+    : "0";
+  document.querySelector("#history-count").textContent = `${workouts.length} ${workouts.length === 1 ? "registro" : "registros"}`;
+
+  if (workouts.length === 0) {
+    const emptyState = document.createElement("div");
+    emptyState.className = "empty-state";
+    const title = document.createElement("strong");
+    title.textContent = "Aún no hay registros";
+    const description = document.createElement("p");
+    description.textContent = "Añade tu primer ejercicio para empezar a seguir tu progreso.";
+    emptyState.append(title, description);
+    historyList.append(emptyState);
+    return;
+  }
+
+  const sortedWorkouts = [...workouts].sort((first, second) => second.date.localeCompare(first.date));
+  sortedWorkouts.forEach((workout) => historyList.append(createWorkoutEntry(workout)));
+}
+
+function createWorkoutEntry(workout) {
+  const entry = document.createElement("article");
+  entry.className = "workout-entry";
+
+  const details = document.createElement("div");
+  const name = document.createElement("h3");
+  name.className = "entry-name";
+  name.textContent = workout.exercise;
+  const description = document.createElement("p");
+  description.className = "entry-details";
+  description.textContent = `${workout.sets} series · ${workout.reps} repeticiones · ${formatDate(workout.date)}`;
+  details.append(name, description);
+
+  const weight = document.createElement("strong");
+  weight.className = "entry-weight";
+  weight.textContent = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 }).format(workout.weight);
+  const unit = document.createElement("small");
+  unit.textContent = " kg";
+  weight.append(unit);
+
+  const deleteButton = document.createElement("button");
+  deleteButton.className = "delete-button";
+  deleteButton.type = "button";
+  deleteButton.dataset.deleteId = workout.id;
+  deleteButton.setAttribute("aria-label", `Eliminar registro de ${workout.exercise}`);
+  deleteButton.title = "Eliminar registro";
+  deleteButton.textContent = "×";
+
+  entry.append(details, weight, deleteButton);
+  return entry;
+}
+
+function formatDate(date) {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric" })
+    .format(new Date(year, month - 1, day));
 }
