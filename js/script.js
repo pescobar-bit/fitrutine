@@ -3,6 +3,7 @@ const defaultDayNames = ["Día 1", "Día 2", "Día 3", "Día 4", "Día 5"];
 
 setupEditableDayNames();
 setupSupabaseAuth();
+setupWorkoutBackupControls();
 
 const workoutDay = document.querySelector(".dashboard").dataset.workoutDay;
 const form = document.querySelector("#workout-form");
@@ -100,11 +101,11 @@ async function initializeDatabase() {
   }
 }
 
-async function saveWorkoutToDatabase(workout) {
+async function saveWorkoutToDatabase(workout, id = null) {
   try {
     const { data: savedWorkout, error: workoutError } = await supabaseClient
       .from("workouts")
-      .insert({ day: workout.day, exercise: workout.exercise, date: workout.date })
+      .insert({ ...(id ? { id } : {}), day: workout.day, exercise: workout.exercise, date: workout.date })
       .select("id, day, exercise, date")
       .single();
     if (workoutError) throw workoutError;
@@ -154,6 +155,165 @@ function validateWorkout(workout) {
     if (!allowedTypes.includes(series.type)) return "El tipo de serie no es válido.";
   }
   return "";
+}
+
+function setupWorkoutBackupControls() {
+  const nav = document.querySelector(".day-nav");
+  if (!nav) return;
+
+  if (!nav.querySelector("#export-database")) {
+    const exportButton = document.createElement("button");
+    exportButton.id = "export-database";
+    exportButton.type = "button";
+    exportButton.textContent = "Exportar";
+    exportButton.setAttribute("aria-label", "Exportar entrenamientos como JSON");
+    exportButton.addEventListener("click", exportWorkoutsToJson);
+    nav.append(exportButton);
+  }
+
+  if (nav.querySelector("#import-database")) return;
+
+  const importButton = document.createElement("button");
+  importButton.id = "import-database";
+  importButton.type = "button";
+  importButton.textContent = "Importar";
+  importButton.setAttribute("aria-label", "Importar entrenamientos desde JSON");
+
+  const fileInput = document.createElement("input");
+  fileInput.type = "file";
+  fileInput.accept = ".json";
+  fileInput.hidden = true;
+  fileInput.addEventListener("change", async () => {
+    const [file] = fileInput.files;
+    if (file) await importWorkoutsFromJsonFile(file);
+    fileInput.value = "";
+  });
+
+  importButton.addEventListener("click", () => fileInput.click());
+  nav.append(importButton, fileInput);
+}
+
+async function exportWorkoutsToJson() {
+  message.textContent = "Preparando la exportación...";
+  try {
+    const databaseWorkouts = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await supabaseClient
+        .from("workouts")
+        .select("id, day, exercise, date, created_at, workout_sets(position, weight, reps, type)")
+        .order("date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .range(offset, offset + 999);
+      if (error) throw error;
+      databaseWorkouts.push(...data);
+      if (data.length < 1000) break;
+    }
+
+    const backup = databaseWorkouts.map((workout) => {
+      const series = [...workout.workout_sets]
+        .sort((first, second) => first.position - second.position)
+        .map(({ weight, reps, type }) => ({ weight, reps, type }));
+      return {
+        id: workout.id,
+        day: workout.day,
+        exercise: workout.exercise,
+        sets: series.length,
+        date: workout.date,
+        series
+      };
+    });
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const downloadLink = document.createElement("a");
+    downloadLink.href = url;
+    downloadLink.download = "fitrutine-backup.json";
+    document.body.append(downloadLink);
+    downloadLink.click();
+    downloadLink.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    message.textContent = `Exportación completada: ${backup.length} registros.`;
+  } catch (error) {
+    message.textContent = error.message || "No se pudo exportar el archivo.";
+  }
+}
+
+async function importWorkoutsFromJsonFile(file) {
+  if (file.size > 2 * 1024 * 1024) {
+    message.textContent = "El archivo supera el límite de 2 MB.";
+    return;
+  }
+
+  let importedWorkouts = [];
+  let duplicateCount = 0;
+  let invalidCount = 0;
+  try {
+    const parsedFile = JSON.parse(await file.text());
+    if (!Array.isArray(parsedFile)) throw new Error("El archivo JSON debe contener un array de entrenamientos.");
+
+    const validWorkouts = [];
+    parsedFile.forEach((record) => {
+      const workout = validateImportedWorkout(record);
+      if (workout) validWorkouts.push(workout);
+      else invalidCount += 1;
+    });
+
+    const existingIds = new Set();
+    const idsToCheck = [...new Set(validWorkouts.map(({ id }) => id))];
+    for (let offset = 0; offset < idsToCheck.length; offset += 500) {
+      const idBatch = idsToCheck.slice(offset, offset + 500);
+      const { data, error } = await supabaseClient.from("workouts").select("id").in("id", idBatch);
+      if (error) throw error;
+      data.forEach(({ id }) => existingIds.add(id));
+    }
+
+    for (const workout of validWorkouts) {
+      if (existingIds.has(workout.id)) {
+        duplicateCount += 1;
+        continue;
+      }
+      importedWorkouts.push(await saveWorkoutToDatabase(workout, workout.id));
+      existingIds.add(workout.id);
+    }
+
+    updateWorkoutsAfterImport(importedWorkouts);
+    message.textContent = importSummary(importedWorkouts.length, duplicateCount, invalidCount);
+  } catch (error) {
+    updateWorkoutsAfterImport(importedWorkouts);
+    message.textContent = `${importSummary(importedWorkouts.length, duplicateCount, invalidCount)} Error: ${error.message || "No se pudo leer o importar el archivo."}`;
+  }
+}
+
+function validateImportedWorkout(record) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) return null;
+  if (typeof record.id !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(record.id)) return null;
+  if (typeof record.day !== "string" || !record.day.trim()) return null;
+  if (typeof record.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(record.date)) return null;
+  const parsedDate = new Date(`${record.date}T00:00:00.000Z`);
+  if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== record.date) return null;
+  if (!Array.isArray(record.series) || record.series.length === 0) return null;
+  if (!Number.isInteger(record.sets) || record.sets !== record.series.length) return null;
+  if (record.series.some((series) => !series || typeof series !== "object" || Array.isArray(series))) return null;
+
+  const workout = {
+    id: record.id,
+    day: record.day.trim(),
+    exercise: typeof record.exercise === "string" ? record.exercise.trim() : "",
+    sets: record.series.length,
+    date: record.date,
+    series: record.series.map(({ weight, reps, type }) => ({ weight, reps, type }))
+  };
+  return validateWorkout(workout) ? null : workout;
+}
+
+function updateWorkoutsAfterImport(importedWorkouts) {
+  if (importedWorkouts.length === 0) return;
+  allWorkouts.unshift(...importedWorkouts);
+  workouts = allWorkouts.filter((workout) => workout.day === workoutDay);
+  renderWorkouts();
+}
+
+function importSummary(importedCount, duplicateCount, invalidCount) {
+  return `Importación: ${importedCount} importados, ${duplicateCount} omitidos por duplicados y ${invalidCount} omitidos por no ser válidos.`;
 }
 
 function renderWorkouts() {
@@ -422,18 +582,6 @@ function setupEditableDayNames() {
   }
 
   document.title = `FitRutine | ${dayNames[Number(document.querySelector(".dashboard")?.dataset.dayIndex)] || "Entrenamiento"}`;
-
-  if (!nav.querySelector("#export-database")) {
-    const exportButton = document.createElement("button");
-    exportButton.id = "export-database";
-    exportButton.type = "button";
-    exportButton.textContent = "Exportar";
-    exportButton.setAttribute("aria-label", "Exportar base de datos como JSON");
-    exportButton.addEventListener("click", () => {
-      window.location.href = "/api/export";
-    });
-    nav.append(exportButton);
-  }
 
   const editButton = nav.querySelector("#edit-day-names");
   const dialog = document.querySelector("#day-names-dialog");

@@ -7,12 +7,13 @@ els pesos que aixeco al gimnàs.
 - HTML
 - CSS
 - JavaScript
+- Supabase (autenticació i base de dades)
 - Python
 - SQLite
 
-## Arrencar la base de dades
+## Desenvolupament local
 
-Executa el servidor des de la carpeta del projecte:
+Executa el servidor web des de la carpeta del projecte:
 
 ```powershell
 & "$env:LocalAppData\Programs\Python\Python312\python.exe" server.py
@@ -20,14 +21,15 @@ Executa el servidor des de la carpeta del projecte:
 
 Després obre: http://127.0.0.1:5500/dia-1.html
 
-Els entrenaments es guarden a `fitrutine.db`. El botó **Exportar** descarrega una còpia JSON.
+L'inici de sessió i els entrenaments (incloses les sèries) s'emmagatzemen a Supabase. La configuració del client es troba a `js/supabase-config.js` i les taules utilitzen Row Level Security.
+
+El servidor Python encara inicialitza `fitrutine.db` i manté endpoints SQLite antics, però el flux actual d'entrenaments i les funcions **Exportar** i **Importar** utilitzen Supabase directament des del navegador.
 
 `fitrutine.db` i `__pycache__/` estan exclosos del repositori perquè contenen dades locals i fitxers generats.
 
 ## Publicació a GitHub Pages
 
-GitHub Pages només serveix HTML, CSS i JavaScript. No executa `server.py` ni pot guardar dades a SQLite directament.
-En la web publicada, l'aplicació continua funcionant amb `localStorage`. Per utilitzar SQLite, cal executar el projecte localment amb el servidor Python.
+GitHub Pages serveix HTML, CSS i JavaScript, però no executa `server.py`. La web publicada continua utilitzant Supabase per a l'autenticació, les dades dels entrenaments i les funcions d'exportació i importació.
 
 ## Web publicada
 https://pescobar-bit.github.io/fitrutine/
