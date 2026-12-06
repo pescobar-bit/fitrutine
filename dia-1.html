@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/script.js" defer></script>
+  <meta name="theme-color" content="#090909">
+  <title>FitRutine | Día 1</title>
+</head>
+
+<body>
+  <header class="topbar">
+    <a class="brand" href="dia-1.html" aria-label="FitRutine, inicio">
+      <span class="brand-mark" aria-hidden="true">F</span>
+      <span>FITRUTINE</span>
+    </a>
+    <span class="topbar-note">TU PROGRESO, EN DATOS</span>
+  </header>
+  <nav class="day-nav" aria-label="Días de entrenamiento">
+    <a href="dia-1.html" data-day-index="0" aria-current="page">Día 1</a>
+    <a href="dia-2.html" data-day-index="1">Día 2</a>
+    <a href="dia-3.html" data-day-index="2">Día 3</a>
+    <a href="dia-4.html" data-day-index="3">Día 4</a>
+    <a href="dia-5.html" data-day-index="4">Día 5</a>
+    <button id="edit-day-names" type="button" aria-label="Personalizar nombres de los días">Editar días</button>
+  </nav>
+  <dialog id="day-names-dialog" class="day-names-dialog">
+    <form id="day-names-form">
+      <div class="dialog-heading">
+        <h2>Personaliza tus cinco días</h2>
+        <button type="button" class="dialog-close" data-close-dialog aria-label="Cerrar">×</button>
+      </div>
+      <div class="day-name-fields">
+        <label>Día 1<input name="day-name-1" type="text" maxlength="30" required></label>
+        <label>Día 2<input name="day-name-2" type="text" maxlength="30" required></label>
+        <label>Día 3<input name="day-name-3" type="text" maxlength="30" required></label>
+        <label>Día 4<input name="day-name-4" type="text" maxlength="30" required></label>
+        <label>Día 5<input name="day-name-5" type="text" maxlength="30" required></label>
+      </div>
+      <button class="submit-button" type="submit">Guardar nombres</button>
+    </form>
+  </dialog>
+
+  <main class="dashboard" data-workout-day="chest-back" data-day-index="0">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">DÍA DE ENTRENAMIENTO</p>
+      <h1 id="page-title">Día 1<span>.</span></h1>
+      <p class="intro-copy">Registra tus cargas y sigue tu progreso en cada entrenamiento.</p>
+    </section>
+
+    <section class="stats" aria-label="Resumen de tus registros">
+      <article class="stat">
+        <span class="stat-label">REGISTROS</span>
+        <strong id="stat-records">0</strong>
+      </article>
+      <article class="stat">
+        <span class="stat-label">EJERCICIOS</span>
+        <strong id="stat-exercises">0</strong>
+      </article>
+      <article class="stat stat-highlight">
+        <span class="stat-label">CARGA</span>
+        <strong><span id="stat-max">0</span><small> kg</small></strong>
+      </article>
+    </section>
+
+    <div class="content-grid">
+      <section class="panel form-panel" aria-labelledby="form-title">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">NUEVO REGISTRO</p>
+            <h2 id="form-title">Añadir ejercicio</h2>
+          </div>
+          <span class="heading-mark" aria-hidden="true">+</span>
+        </div>
+        <form id="workout-form">
+          <label class="field field-wide">Ejercicio
+            <input id="exercise" name="exercise" type="text" placeholder="Ej. Press banca" maxlength="60" required>
+          </label>
+          <div class="field-row">
+            <label class="field">Series
+              <input id="sets" name="sets" type="number" min="1" max="100" step="1" value="3" required>
+            </label>
+          </div>
+          <div class="series-input-area">
+            <p class="series-heading">Datos de cada serie</p>
+            <div class="series-input-list" id="series-inputs" aria-live="polite"></div>
+          </div>
+          <label class="field">Fecha
+            <input id="date" name="date" type="date" required>
+          </label>
+          <button class="submit-button" type="submit"><span aria-hidden="true">+</span> Guardar registro</button>
+          <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="panel history-panel" aria-labelledby="history-title">
+        <div class="panel-heading history-heading">
+          <div>
+            <p class="eyebrow">TU ACTIVIDAD</p>
+            <h2 id="history-title">Historial</h2>
+          </div>
+          <span class="record-count" id="history-count">0 registros</span>
+        </div>
+        <div class="history-list" id="history-list" aria-live="polite"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer"><span>FITRUTINE</span><span>El progreso se construye rep a rep.</span></footer>
+
+</body>
+
+</html>
