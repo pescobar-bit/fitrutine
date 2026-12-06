@@ -1,8 +1,8 @@
-const storageKey = "fitrutine.workouts.v1";
 const dayNamesStorageKey = "fitrutine.dayNames.v1";
 const defaultDayNames = ["Día 1", "Día 2", "Día 3", "Día 4", "Día 5"];
 
 setupEditableDayNames();
+setupSupabaseAuth();
 
 const workoutDay = document.querySelector(".dashboard").dataset.workoutDay;
 const form = document.querySelector("#workout-form");
@@ -11,7 +11,7 @@ const message = document.querySelector("#form-message");
 const dateInput = document.querySelector("#date");
 const setsInput = document.querySelector("#sets");
 const seriesInputList = document.querySelector("#series-inputs");
-let allWorkouts = loadWorkouts();
+let allWorkouts = [];
 let workouts = allWorkouts.filter((workout) => workout.day === workoutDay);
 
 dateInput.value = new Date().toISOString().slice(0, 10);
@@ -27,7 +27,6 @@ form.addEventListener("submit", async (event) => {
 
   const formData = new FormData(form);
   const workout = {
-    id: crypto.randomUUID(),
     day: workoutDay,
     exercise: String(formData.get("exercise")).trim(),
     series: [...seriesInputList.querySelectorAll(".series-input-row")].map((row) => ({
@@ -39,17 +38,27 @@ form.addEventListener("submit", async (event) => {
     date: String(formData.get("date"))
   };
 
-  allWorkouts.unshift(workout);
-  workouts.unshift(workout);
-  saveWorkouts();
-  await saveWorkoutToDatabase(workout);
-  renderWorkouts();
-  form.reset();
-  dateInput.value = new Date().toISOString().slice(0, 10);
-  document.querySelector("#sets").value = "3";
-  renderSeriesInputs(false);
-  document.querySelector("#exercise").focus();
-  message.textContent = "Registro guardado.";
+  const validationError = validateWorkout(workout);
+  if (validationError) {
+    message.textContent = validationError;
+    return;
+  }
+
+  message.textContent = "Guardando registro...";
+  try {
+    const savedWorkout = await saveWorkoutToDatabase(workout);
+    allWorkouts.unshift(savedWorkout);
+    workouts.unshift(savedWorkout);
+    renderWorkouts();
+    form.reset();
+    dateInput.value = new Date().toISOString().slice(0, 10);
+    document.querySelector("#sets").value = "3";
+    renderSeriesInputs(false);
+    document.querySelector("#exercise").focus();
+    message.textContent = "Registro guardado.";
+  } catch (error) {
+    message.textContent = error.message || "No se pudo guardar el registro.";
+  }
 });
 
 historyList.addEventListener("click", async (event) => {
@@ -57,101 +66,94 @@ historyList.addEventListener("click", async (event) => {
   if (!deleteButton) return;
 
   const deletedId = deleteButton.dataset.deleteId;
-  allWorkouts = allWorkouts.filter(({ id }) => id !== deletedId);
-  workouts = workouts.filter(({ id }) => id !== deletedId);
-  saveWorkouts();
-  await deleteWorkoutFromDatabase(deletedId);
-  renderWorkouts();
-  message.textContent = "Registro eliminado.";
-});
-
-function loadWorkouts() {
+  message.textContent = "Eliminando registro...";
   try {
-    const storedWorkouts = JSON.parse(localStorage.getItem(storageKey) || "[]");
-    if (!Array.isArray(storedWorkouts)) return [];
-    return storedWorkouts.filter((workout) =>
-      workout && typeof workout.id === "string" && typeof workout.exercise === "string" &&
-      typeof workout.date === "string"
-    ).map((workout) => {
-      let series = Array.isArray(workout.series)
-        ? workout.series.filter((set) => Number.isFinite(set.weight) && Number.isFinite(set.reps))
-        : [];
-
-      series = series.map((set) => ({
-        ...set,
-        type: ["Normal", "Al fallo", "Calentamiento", "Dropset"].includes(set.type) ? set.type : "Normal"
-      }));
-
-      if (series.length === 0 && Array.isArray(workout.setWeights) && Number.isFinite(workout.reps)) {
-        series = workout.setWeights
-          .filter(Number.isFinite)
-          .map((weight) => ({ weight, reps: workout.reps }));
-      }
-
-      if (series.length === 0 && Number.isFinite(workout.weight) && Number.isFinite(workout.reps) && Number.isFinite(workout.sets)) {
-        series = Array(workout.sets).fill(null).map(() => ({ weight: workout.weight, reps: workout.reps }));
-      }
-
-      return { ...workout, series, sets: series.length, day: workout.day || "chest-back" };
-    }).filter((workout) => workout.series.length > 0);
-  } catch {
-    return [];
+    await deleteWorkoutFromDatabase(deletedId);
+    allWorkouts = allWorkouts.filter(({ id }) => id !== deletedId);
+    workouts = workouts.filter(({ id }) => id !== deletedId);
+    renderWorkouts();
+    message.textContent = "Registro eliminado.";
+  } catch (error) {
+    message.textContent = error.message || "No se pudo eliminar el registro.";
   }
-}
+});
 
 async function initializeDatabase() {
   try {
-    const response = await fetch("/api/workouts");
-    if (!response.ok) throw new Error("No se pudo conectar a SQLite");
+    const { data, error } = await supabaseClient
+      .from("workouts")
+      .select("id, day, exercise, date, created_at, workout_sets(id, position, weight, reps, type)")
+      .order("date", { ascending: false })
+      .order("created_at", { ascending: false });
+    if (error) throw error;
 
-    const databaseWorkouts = await response.json();
-    const cachedWorkouts = loadWorkouts();
-
-    if (databaseWorkouts.length === 0 && cachedWorkouts.length > 0) {
-      await fetch("/api/workouts/bulk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cachedWorkouts)
-      });
-      allWorkouts = cachedWorkouts;
-    } else {
-      allWorkouts = databaseWorkouts;
-    }
-
-    localStorage.setItem(storageKey, JSON.stringify(allWorkouts));
+    allWorkouts = data.map((workout) => {
+      const series = [...workout.workout_sets]
+        .sort((first, second) => first.position - second.position)
+        .map(({ weight, reps, type }) => ({ weight, reps, type }));
+      return { id: workout.id, day: workout.day, exercise: workout.exercise, sets: series.length, date: workout.date, series };
+    });
     workouts = allWorkouts.filter((workout) => workout.day === workoutDay);
     renderWorkouts();
-  } catch {
-    message.textContent = "SQLite no está disponible. Usando caché del navegador.";
+  } catch (error) {
+    message.textContent = error.message || "No se pudieron cargar los entrenamientos.";
   }
 }
 
 async function saveWorkoutToDatabase(workout) {
   try {
-    await fetch("/api/workouts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(workout)
-    });
-  } catch {
-    message.textContent = "Registro guardado en caché; la base no respondió.";
+    const { data: savedWorkout, error: workoutError } = await supabaseClient
+      .from("workouts")
+      .insert({ day: workout.day, exercise: workout.exercise, date: workout.date })
+      .select("id, day, exercise, date")
+      .single();
+    if (workoutError) throw workoutError;
+
+    const setRows = workout.series.map((series, index) => ({
+      workout_id: savedWorkout.id,
+      position: index + 1,
+      weight: series.weight,
+      reps: series.reps,
+      type: series.type
+    }));
+    const { error: setsError } = await supabaseClient.from("workout_sets").insert(setRows);
+    if (setsError) {
+      const { error: rollbackError } = await supabaseClient.from("workouts").delete().eq("id", savedWorkout.id);
+      if (rollbackError) {
+        throw new Error(`${setsError.message} Además, no se pudo borrar el registro incompleto: ${rollbackError.message}`);
+      }
+      throw setsError;
+    }
+
+    return { ...savedWorkout, sets: workout.series.length, series: workout.series };
+  } catch (error) {
+    throw error;
   }
 }
 
 async function deleteWorkoutFromDatabase(id) {
   try {
-    await fetch(`/api/workouts/${encodeURIComponent(id)}`, { method: "DELETE" });
-  } catch {
-    message.textContent = "Registro eliminado de caché; la base no respondió.";
+    const { error } = await supabaseClient.from("workouts").delete().eq("id", id);
+    if (error) throw error;
+  } catch (error) {
+    throw error;
   }
 }
 
-function saveWorkouts() {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(allWorkouts));
-  } catch {
-    message.textContent = "No se pudo guardar en este navegador.";
+function validateWorkout(workout) {
+  const allowedTypes = ["Normal", "Al fallo", "Calentamiento", "Dropset"];
+  if (!workout.exercise || workout.exercise.length > 60) return "El ejercicio debe tener entre 1 y 60 caracteres.";
+  if (workout.series.length === 0) return "Añade al menos una serie.";
+  for (const series of workout.series) {
+    if (!Number.isFinite(series.weight) || series.weight < 0 || series.weight > 1000) {
+      return "El peso debe estar entre 0 y 1000 kg.";
+    }
+    if (!Number.isInteger(series.reps) || series.reps < 1 || series.reps > 1000) {
+      return "Las repeticiones deben estar entre 1 y 1000.";
+    }
+    if (!allowedTypes.includes(series.type)) return "El tipo de serie no es válido.";
   }
+  return "";
 }
 
 function renderWorkouts() {
@@ -176,23 +178,20 @@ function renderWorkouts() {
     return;
   }
 
-  const firstWorkoutDate = allWorkouts.map(({ date }) => date).sort()[0];
-  const firstWeekStart = startOfWeek(firstWorkoutDate);
-  const sortedWorkouts = [...workouts].sort((first, second) => first.date.localeCompare(second.date));
-  const weeklyGroups = new Map();
+  const sortedWorkouts = [...workouts].sort((first, second) => second.date.localeCompare(first.date));
+  const dateGroups = new Map();
 
   sortedWorkouts.forEach((workout) => {
-    const weekNumber = getWeekNumber(workout.date, firstWeekStart);
-    if (!weeklyGroups.has(weekNumber)) weeklyGroups.set(weekNumber, []);
-    weeklyGroups.get(weekNumber).push(workout);
+    if (!dateGroups.has(workout.date)) dateGroups.set(workout.date, []);
+    dateGroups.get(workout.date).push(workout);
   });
 
-  weeklyGroups.forEach((weekWorkouts, weekNumber) => {
-    historyList.append(createWeekGroup(weekNumber, weekWorkouts));
+  dateGroups.forEach((dateWorkouts, date) => {
+    historyList.append(createDateGroup(date, dateWorkouts));
   });
 }
 
-function createWeekGroup(weekNumber, weekWorkouts) {
+function createDateGroup(date, dateWorkouts) {
   const group = document.createElement("section");
   group.className = "week-group";
 
@@ -200,16 +199,16 @@ function createWeekGroup(weekNumber, weekWorkouts) {
   heading.className = "week-heading";
   const title = document.createElement("h3");
   title.className = "week-title";
-  title.textContent = `Semana ${weekNumber}`;
+  title.textContent = `Entreno · ${formatDate(date)}`;
   const summary = document.createElement("span");
   summary.className = "week-summary";
-  const recordLabel = weekWorkouts.length === 1 ? "registro" : "registros";
-  const maximumWeight = Math.max(...weekWorkouts.flatMap(({ series }) => series.map(({ weight }) => weight)));
-  summary.textContent = `${weekWorkouts.length} ${recordLabel} · Máximo ${formatWeight(maximumWeight)} kg`;
+  const exerciseLabel = dateWorkouts.length === 1 ? "ejercicio" : "ejercicios";
+  const maximumWeight = Math.max(...dateWorkouts.flatMap(({ series }) => series.map(({ weight }) => weight)));
+  summary.textContent = `${dateWorkouts.length} ${exerciseLabel} · Máximo ${formatWeight(maximumWeight)} kg`;
   heading.append(title, summary);
   group.append(heading);
 
-  weekWorkouts.forEach((workout) => group.append(createWorkoutEntry(workout)));
+  dateWorkouts.forEach((workout) => group.append(createWorkoutEntry(workout)));
   return group;
 }
 
@@ -283,7 +282,7 @@ function renderSeriesInputs(preserveValues = true) {
     typeLabel.append(typeSelect);
     title.append(titleText, typeLabel);
 
-    const weightLabel = createSeriesField("Peso (kg)", "set-weight", "0.1", "1000", "0.1", previousValues[index]?.weight || "");
+    const weightLabel = createSeriesField("Peso (kg)", "set-weight", "0", "1000", "0.1", previousValues[index]?.weight || "");
     const repsLabel = createSeriesField("Repeticiones", "set-reps", "1", "1000", "1", previousValues[index]?.reps || "");
     row.append(title, weightLabel, repsLabel);
     seriesInputList.append(row);
@@ -312,18 +311,79 @@ function formatWeight(weight) {
   return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 }).format(weight);
 }
 
-function startOfWeek(dateString) {
-  const [year, month, day] = dateString.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  const daysSinceMonday = (date.getUTCDay() + 6) % 7;
-  date.setUTCDate(date.getUTCDate() - daysSinceMonday);
-  return date;
-}
+// Gestiona el inicio y cierre de sesion mediante Supabase.
+function setupSupabaseAuth() {
+  const nav = document.querySelector(".day-nav");
+  const loginDialog = document.querySelector("#login-dialog");
+  const loginForm = document.querySelector("#login-form");
+  const loginMessage = document.querySelector("#login-message");
 
-function getWeekNumber(dateString, firstWeekStart) {
-  const weekStart = startOfWeek(dateString);
-  const millisecondsPerWeek = 7 * 24 * 60 * 60 * 1000;
-  return Math.floor((weekStart.getTime() - firstWeekStart.getTime()) / millisecondsPerWeek) + 1;
+  if (!nav || !loginDialog || !loginForm || typeof supabaseClient === "undefined") return;
+
+  // Crea el boton compartido en la barra superior de todos los dias.
+  const logoutButton = document.createElement("button");
+  logoutButton.id = "logout-button";
+  logoutButton.type = "button";
+  logoutButton.textContent = "Cerrar sesión";
+  logoutButton.hidden = true;
+  nav.append(logoutButton);
+
+  function updateAuthState(session) {
+    if (session) {
+      logoutButton.hidden = false;
+      if (loginDialog.open) loginDialog.close();
+      if (loginMessage) loginMessage.textContent = "";
+      return;
+    }
+
+    logoutButton.hidden = true;
+    if (!loginDialog.open) loginDialog.showModal();
+  }
+
+  // Comprueba si ya existe una sesion guardada por Supabase.
+  (async () => {
+    try {
+      const { data, error } = await supabaseClient.auth.getSession();
+      if (error) throw error;
+      updateAuthState(data.session);
+    } catch (error) {
+      document.querySelector("#form-message").textContent = error.message || "No se pudo comprobar la sesión.";
+    }
+  })();
+
+  // Reacciona a inicio, cierre y cambios automaticos de sesion.
+  supabaseClient.auth.onAuthStateChange((_event, session) => {
+    updateAuthState(session);
+  });
+
+  loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!loginForm.reportValidity()) return;
+
+    const formData = new FormData(loginForm);
+    const email = String(formData.get("email")).trim();
+    const password = String(formData.get("password"));
+    if (loginMessage) loginMessage.textContent = "Iniciando sesión...";
+
+    try {
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      loginForm.reset();
+    } catch (error) {
+      const errorMessage = error.message || "No se pudo iniciar sesión.";
+      if (loginMessage) loginMessage.textContent = errorMessage;
+      message.textContent = errorMessage;
+    }
+  });
+
+  logoutButton.addEventListener("click", async () => {
+    try {
+      const { error } = await supabaseClient.auth.signOut();
+      if (error) throw error;
+    } catch (error) {
+      document.querySelector("#form-message").textContent = error.message || "No se pudo cerrar la sesión.";
+    }
+  });
 }
 
 function setupEditableDayNames() {

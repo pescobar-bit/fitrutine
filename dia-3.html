@@ -5,6 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" defer></script>
+  <script src="js/supabase-config.js" defer></script>
   <script src="js/script.js" defer></script>
   <meta name="theme-color" content="#090909">
   <title>FitRutine | Día 3</title>
@@ -27,6 +29,7 @@
     <button id="edit-day-names" type="button" aria-label="Personalizar nombres de los días">Editar días</button>
   </nav>
   <dialog id="day-names-dialog" class="day-names-dialog"><form id="day-names-form"><div class="dialog-heading"><h2>Personaliza tus cinco días</h2><button type="button" class="dialog-close" data-close-dialog aria-label="Cerrar">×</button></div><div class="day-name-fields"><label>Día 1<input name="day-name-1" type="text" maxlength="30" required></label><label>Día 2<input name="day-name-2" type="text" maxlength="30" required></label><label>Día 3<input name="day-name-3" type="text" maxlength="30" required></label><label>Día 4<input name="day-name-4" type="text" maxlength="30" required></label><label>Día 5<input name="day-name-5" type="text" maxlength="30" required></label></div><button class="submit-button" type="submit">Guardar nombres</button></form></dialog>
+  <dialog id="login-dialog" class="day-names-dialog"><form id="login-form"><div class="dialog-heading"><h2>Iniciar sesión</h2></div><div class="day-name-fields"><label>Email<input id="login-email" name="email" type="email" autocomplete="email" required></label><label>Contraseña<input id="login-password" name="password" type="password" autocomplete="current-password" required></label></div><button class="submit-button" type="submit">Entrar</button><p class="form-message" id="login-message" role="status" aria-live="polite"></p></form></dialog>
 
   <main class="dashboard" data-workout-day="arms-shoulders" data-day-index="2">
     <section class="intro" aria-labelledby="page-title">
@@ -59,7 +62,7 @@
             <div class="series-input-list" id="series-inputs" aria-live="polite"></div>
           </div>
           <label class="field">Fecha<input id="date" name="date" type="date" required></label>
-          <button class="submit-button" type="submit"><span aria-hidden="true">+</span> Guardar registro</button>
+          <button class="submit-button" type="submit"><span aria-hidden="true">+</span> Guardar entreno</button>
           <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
         </form>
       </section>
