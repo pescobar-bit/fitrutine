@@ -44,6 +44,22 @@
       <article class="stat stat-highlight"><span class="stat-label">CARGA</span><strong><span id="stat-max">0</span><small> kg</small></strong></article>
     </section>
 
+    <section class="panel routine-panel" aria-labelledby="routine-title">
+      <div class="panel-heading">
+        <div><p class="eyebrow">PLANIFICACIÓN</p><h2 id="routine-title">Mi rutina</h2></div>
+        <span class="record-count" id="routine-count">0 ejercicios</span>
+      </div>
+      <form class="routine-form" id="routine-form">
+        <label class="field">Elige un ejercicio o escribe uno nuevo
+          <input id="routine-exercise" name="exercise" type="text" list="exercise-suggestions" maxlength="60" placeholder="Ej. Curl de bíceps" required>
+        </label>
+        <datalist id="exercise-suggestions"></datalist>
+        <button class="routine-add-button" type="submit"><span aria-hidden="true">+</span> Añadir a la rutina</button>
+      </form>
+      <p class="routine-message" id="routine-message" role="status" aria-live="polite"></p>
+      <div class="routine-list" id="routine-list" aria-live="polite"></div>
+    </section>
+
     <div class="content-grid">
       <section class="panel form-panel" aria-labelledby="form-title">
         <div class="panel-heading">

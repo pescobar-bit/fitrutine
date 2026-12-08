@@ -7,17 +7,30 @@ setupWorkoutBackupControls();
 
 const workoutDay = document.querySelector(".dashboard").dataset.workoutDay;
 const form = document.querySelector("#workout-form");
+const exerciseField = document.querySelector("#exercise");
+const exerciseSelect = document.createElement("select");
+exerciseSelect.id = exerciseField.id;
+exerciseSelect.name = exerciseField.name;
+exerciseSelect.required = true;
+exerciseField.replaceWith(exerciseSelect);
 const historyList = document.querySelector("#history-list");
 const message = document.querySelector("#form-message");
 const dateInput = document.querySelector("#date");
 const setsInput = document.querySelector("#sets");
 const seriesInputList = document.querySelector("#series-inputs");
+const routineForm = document.querySelector("#routine-form");
+const routineInput = document.querySelector("#routine-exercise");
+const routineList = document.querySelector("#routine-list");
+const routineMessage = document.querySelector("#routine-message");
+const routineStorageKey = `fitrutine.routine.v1.${workoutDay}`;
 let allWorkouts = [];
 let workouts = allWorkouts.filter((workout) => workout.day === workoutDay);
+let plannedExercises = loadPlannedExercises();
 
 dateInput.value = new Date().toISOString().slice(0, 10);
 renderSeriesInputs();
 renderWorkouts();
+renderRoutine();
 initializeDatabase();
 
 setsInput.addEventListener("input", renderSeriesInputs);
@@ -77,6 +90,43 @@ historyList.addEventListener("click", async (event) => {
   } catch (error) {
     message.textContent = error.message || "No se pudo eliminar el registro.";
   }
+});
+
+routineForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const exercise = routineInput.value.trim();
+  if (!exercise || exercise.length > 60) return;
+  if (plannedExercises.some((planned) => planned.toLocaleLowerCase() === exercise.toLocaleLowerCase())) {
+    routineMessage.textContent = "Ese ejercicio ya está en tu rutina.";
+    return;
+  }
+
+  plannedExercises.push(exercise);
+  const saved = savePlannedExercises();
+  renderRoutine();
+  document.querySelector("#exercise").value = exercise;
+  routineForm.reset();
+  routineInput.focus();
+  if (saved) routineMessage.textContent = "Ejercicio añadido a tu rutina.";
+});
+
+routineList.addEventListener("click", (event) => {
+  const useButton = event.target.closest("[data-use-exercise]");
+  if (useButton) {
+    const exerciseInput = document.querySelector("#exercise");
+    exerciseInput.value = useButton.dataset.useExercise;
+    exerciseInput.focus();
+    document.querySelector("#workout-form").scrollIntoView({ behavior: "smooth", block: "center" });
+    routineMessage.textContent = `${useButton.dataset.useExercise} listo para registrar.`;
+    return;
+  }
+
+  const removeButton = event.target.closest("[data-remove-exercise]");
+  if (!removeButton) return;
+  plannedExercises.splice(Number(removeButton.dataset.removeExercise), 1);
+  const saved = savePlannedExercises();
+  renderRoutine();
+  if (saved) routineMessage.textContent = "Ejercicio eliminado de tu rutina.";
 });
 
 async function initializeDatabase() {
@@ -325,6 +375,7 @@ function renderWorkouts() {
     ? formatWeight(maximumWeight)
     : "0";
   document.querySelector("#history-count").textContent = `${workouts.length} ${workouts.length === 1 ? "registro" : "registros"}`;
+  renderExerciseSuggestions();
 
   if (workouts.length === 0) {
     const emptyState = document.createElement("div");
@@ -349,6 +400,94 @@ function renderWorkouts() {
   dateGroups.forEach((dateWorkouts, date) => {
     historyList.append(createDateGroup(date, dateWorkouts));
   });
+}
+
+function loadPlannedExercises() {
+  try {
+    const savedExercises = JSON.parse(localStorage.getItem(routineStorageKey) || "[]");
+    return Array.isArray(savedExercises)
+      ? savedExercises.filter((exercise) => typeof exercise === "string" && exercise.trim()).map((exercise) => exercise.trim())
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePlannedExercises() {
+  try {
+    localStorage.setItem(routineStorageKey, JSON.stringify(plannedExercises));
+    return true;
+  } catch {
+    routineMessage.textContent = "No se pudo guardar la rutina en este navegador.";
+    return false;
+  }
+}
+
+function renderRoutine() {
+  routineList.replaceChildren();
+  document.querySelector("#routine-count").textContent = `${plannedExercises.length} ${plannedExercises.length === 1 ? "ejercicio" : "ejercicios"}`;
+  const exerciseSelect = document.querySelector("#exercise");
+  const selectedExercise = exerciseSelect.value;
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.disabled = true;
+  placeholder.selected = true;
+  placeholder.textContent = plannedExercises.length ? "Selecciona un ejercicio" : "Añade ejercicios a tu rutina";
+  exerciseSelect.replaceChildren(placeholder);
+  plannedExercises.forEach((exercise) => {
+    const option = document.createElement("option");
+    option.value = exercise;
+    option.textContent = exercise;
+    exerciseSelect.append(option);
+  });
+  if (plannedExercises.includes(selectedExercise)) exerciseSelect.value = selectedExercise;
+
+  if (plannedExercises.length === 0) {
+    const emptyState = document.createElement("p");
+    emptyState.className = "routine-empty-state";
+    emptyState.textContent = "Todavía no has añadido ejercicios a este día.";
+    routineList.append(emptyState);
+    return;
+  }
+
+  plannedExercises.forEach((exercise, index) => {
+    const item = document.createElement("div");
+    item.className = "routine-item";
+    const name = document.createElement("span");
+    name.className = "routine-exercise-name";
+    name.textContent = exercise;
+
+    const actions = document.createElement("div");
+    actions.className = "routine-actions";
+    const useButton = document.createElement("button");
+    useButton.className = "routine-use-button";
+    useButton.type = "button";
+    useButton.dataset.useExercise = exercise;
+    useButton.textContent = "Registrar";
+    const removeButton = document.createElement("button");
+    removeButton.className = "delete-button routine-remove-button";
+    removeButton.type = "button";
+    removeButton.dataset.removeExercise = String(index);
+    removeButton.setAttribute("aria-label", `Eliminar ${exercise} de la rutina`);
+    removeButton.title = "Eliminar de la rutina";
+    removeButton.textContent = "×";
+    actions.append(useButton, removeButton);
+    item.append(name, actions);
+    routineList.append(item);
+  });
+}
+
+function renderExerciseSuggestions() {
+  const suggestions = document.querySelector("#exercise-suggestions");
+  const exercises = [...new Set(allWorkouts
+    .filter((workout) => workout.day === workoutDay)
+    .map(({ exercise }) => exercise.trim())
+    .filter(Boolean))];
+  suggestions.replaceChildren(...exercises.map((exercise) => {
+    const option = document.createElement("option");
+    option.value = exercise;
+    return option;
+  }));
 }
 
 function createDateGroup(date, dateWorkouts) {
