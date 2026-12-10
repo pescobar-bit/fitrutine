@@ -24,3 +24,5 @@ create policy routine_plans_update_own
   on public.routine_plans for update to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+notify pgrst, 'reload schema';
