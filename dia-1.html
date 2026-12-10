@@ -13,6 +13,7 @@
 </head>
 
 <body>
+  <!-- Cabecera de marca: aparece igual en todas las páginas de entrenamiento. -->
   <header class="topbar">
     <a class="brand" href="dia-1.html" aria-label="FitRutine, inicio">
       <span class="brand-mark" aria-hidden="true">F</span>
@@ -20,6 +21,7 @@
     </a>
     <span class="topbar-note">TU PROGRESO, EN DATOS</span>
   </header>
+  <!-- Navegación de días y acciones secundarias administradas por script.js. -->
   <nav class="day-nav" aria-label="Días de entrenamiento">
     <a href="dia-1.html" data-day-index="0" aria-current="page">Día 1</a>
     <a href="dia-2.html" data-day-index="1">Día 2</a>
@@ -59,6 +61,7 @@
     </form>
   </dialog>
 
+  <!-- data-workout-day identifica la tabla/día; data-day-index permite personalizar el título. -->
   <main class="dashboard" data-workout-day="chest-back" data-day-index="0">
     <section class="intro" aria-labelledby="page-title">
       <p class="eyebrow">DÍA DE ENTRENAMIENTO</p>
@@ -81,6 +84,7 @@
       </article>
     </section>
 
+    <!-- Esta sección guarda localmente la rutina planificada de este día. -->
     <section class="panel routine-panel" aria-labelledby="routine-title">
       <div class="panel-heading">
         <div><p class="eyebrow">PLANIFICACIÓN</p><h2 id="routine-title">Mi rutina</h2></div>
@@ -97,6 +101,7 @@
       <div class="routine-list" id="routine-list" aria-live="polite"></div>
     </section>
 
+    <!-- Dos columnas: formulario de registro e historial de entrenamientos. -->
     <div class="content-grid">
       <section class="panel form-panel" aria-labelledby="form-title">
         <div class="panel-heading">

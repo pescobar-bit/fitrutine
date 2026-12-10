@@ -1,10 +1,23 @@
+// Configuración compartida y nombres usados si todavía no hay nombres personalizados.
 const dayNamesStorageKey = "fitrutine.dayNames.v1";
 const defaultDayNames = ["Día 1", "Día 2", "Día 3", "Día 4", "Día 5"];
 
+// Inicializa navegación, sesión y copias antes de construir el resto de la página.
 setupEditableDayNames();
-setupSupabaseAuth();
 setupWorkoutBackupControls();
 
+// Agrupa en el mismo contenedor todas las acciones secundarias del menú.
+function ensureNavActions(nav) {
+  let actions = nav.querySelector(".day-nav-actions");
+  if (!actions) {
+    actions = document.createElement("div");
+    actions.className = "day-nav-actions";
+    nav.append(actions);
+  }
+  return actions;
+}
+
+// Identifica qué día representa esta página y qué datos debe cargar/mostrar.
 const workoutDay = document.querySelector(".dashboard").dataset.workoutDay;
 const form = document.querySelector("#workout-form");
 const exerciseField = document.querySelector("#exercise");
@@ -25,16 +38,24 @@ const routineMessage = document.querySelector("#routine-message");
 const routineStorageKey = `fitrutine.routine.v1.${workoutDay}`;
 let allWorkouts = [];
 let workouts = allWorkouts.filter((workout) => workout.day === workoutDay);
+let workoutLoadPromise = null;
+let workoutLoadUserId = null;
+let loadedWorkoutUserId = null;
+let workoutLoadGeneration = 0;
 let plannedExercises = loadPlannedExercises();
+let routineSyncPromise = Promise.resolve();
+let loadedRoutineUserId = null;
+
+setupSupabaseAuth();
 
 dateInput.value = new Date().toISOString().slice(0, 10);
 renderSeriesInputs();
 renderWorkouts();
 renderRoutine();
-initializeDatabase();
 
 setsInput.addEventListener("input", renderSeriesInputs);
 
+// Convierte los campos del formulario en un objeto y lo guarda al enviarlo.
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!form.reportValidity()) return;
@@ -60,6 +81,7 @@ form.addEventListener("submit", async (event) => {
 
   message.textContent = "Guardando registro...";
   try {
+    await workoutLoadPromise;
     const savedWorkout = await saveWorkoutToDatabase(workout);
     allWorkouts.unshift(savedWorkout);
     workouts.unshift(savedWorkout);
@@ -92,8 +114,9 @@ historyList.addEventListener("click", async (event) => {
   }
 });
 
-routineForm.addEventListener("submit", (event) => {
+routineForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  await routineSyncPromise;
   const exercise = routineInput.value.trim();
   if (!exercise || exercise.length > 60) return;
   if (plannedExercises.some((planned) => planned.toLocaleLowerCase() === exercise.toLocaleLowerCase())) {
@@ -102,15 +125,22 @@ routineForm.addEventListener("submit", (event) => {
   }
 
   plannedExercises.push(exercise);
-  const saved = savePlannedExercises();
+  savePlannedExercises();
   renderRoutine();
   document.querySelector("#exercise").value = exercise;
   routineForm.reset();
   routineInput.focus();
-  if (saved) routineMessage.textContent = "Ejercicio añadido a tu rutina.";
+  routineMessage.textContent = "Guardando rutina...";
+  try {
+    await saveRoutineToDatabase();
+    routineMessage.textContent = "Ejercicio añadido a tu rutina.";
+  } catch (error) {
+    routineMessage.textContent = error.message || "No se pudo guardar la rutina.";
+  }
 });
 
-routineList.addEventListener("click", (event) => {
+routineList.addEventListener("click", async (event) => {
+  await routineSyncPromise;
   const useButton = event.target.closest("[data-use-exercise]");
   if (useButton) {
     const exerciseInput = document.querySelector("#exercise");
@@ -124,12 +154,19 @@ routineList.addEventListener("click", (event) => {
   const removeButton = event.target.closest("[data-remove-exercise]");
   if (!removeButton) return;
   plannedExercises.splice(Number(removeButton.dataset.removeExercise), 1);
-  const saved = savePlannedExercises();
+  savePlannedExercises();
   renderRoutine();
-  if (saved) routineMessage.textContent = "Ejercicio eliminado de tu rutina.";
+  routineMessage.textContent = "Guardando rutina...";
+  try {
+    await saveRoutineToDatabase();
+    routineMessage.textContent = "Ejercicio eliminado de tu rutina.";
+  } catch (error) {
+    routineMessage.textContent = error.message || "No se pudo guardar la rutina.";
+  }
 });
 
-async function initializeDatabase() {
+// Descarga los datos de Supabase y transforma las series en el formato de la interfaz.
+async function initializeDatabase(userId, generation) {
   try {
     const { data, error } = await supabaseClient
       .from("workouts")
@@ -138,6 +175,7 @@ async function initializeDatabase() {
       .order("created_at", { ascending: false });
     if (error) throw error;
 
+    if (generation !== workoutLoadGeneration) return;
     allWorkouts = data.map((workout) => {
       const series = [...workout.workout_sets]
         .sort((first, second) => first.position - second.position)
@@ -145,12 +183,43 @@ async function initializeDatabase() {
       return { id: workout.id, day: workout.day, exercise: workout.exercise, sets: series.length, date: workout.date, series };
     });
     workouts = allWorkouts.filter((workout) => workout.day === workoutDay);
+    loadedWorkoutUserId = userId;
     renderWorkouts();
   } catch (error) {
-    message.textContent = error.message || "No se pudieron cargar los entrenamientos.";
+    if (generation === workoutLoadGeneration) {
+      message.textContent = error.message || "No se pudieron cargar los entrenamientos.";
+    }
   }
 }
 
+function loadWorkoutsForSession(session) {
+  const userId = session?.user?.id;
+  if (!userId) {
+    workoutLoadGeneration += 1;
+    workoutLoadPromise = null;
+    workoutLoadUserId = null;
+    loadedWorkoutUserId = null;
+    allWorkouts = [];
+    workouts = [];
+    renderWorkouts();
+    return Promise.resolve();
+  }
+
+  if (loadedWorkoutUserId === userId) return Promise.resolve();
+  if (workoutLoadPromise && workoutLoadUserId === userId) return workoutLoadPromise;
+
+  const generation = ++workoutLoadGeneration;
+  workoutLoadUserId = userId;
+  workoutLoadPromise = initializeDatabase(userId, generation).finally(() => {
+    if (generation === workoutLoadGeneration) {
+      workoutLoadPromise = null;
+      workoutLoadUserId = null;
+    }
+  });
+  return workoutLoadPromise;
+}
+
+// Guarda primero el entrenamiento y después sus series; revierte si falla una parte.
 async function saveWorkoutToDatabase(workout, id = null) {
   try {
     const { data: savedWorkout, error: workoutError } = await supabaseClient
@@ -210,6 +279,7 @@ function validateWorkout(workout) {
 function setupWorkoutBackupControls() {
   const nav = document.querySelector(".day-nav");
   if (!nav) return;
+  const actions = ensureNavActions(nav);
 
   if (!nav.querySelector("#export-database")) {
     const exportButton = document.createElement("button");
@@ -218,7 +288,7 @@ function setupWorkoutBackupControls() {
     exportButton.textContent = "Exportar";
     exportButton.setAttribute("aria-label", "Exportar entrenamientos como JSON");
     exportButton.addEventListener("click", exportWorkoutsToJson);
-    nav.append(exportButton);
+    actions.append(exportButton);
   }
 
   if (nav.querySelector("#import-database")) return;
@@ -240,7 +310,7 @@ function setupWorkoutBackupControls() {
   });
 
   importButton.addEventListener("click", () => fileInput.click());
-  nav.append(importButton, fileInput);
+  actions.append(importButton, fileInput);
 }
 
 async function exportWorkoutsToJson() {
@@ -423,6 +493,57 @@ function savePlannedExercises() {
   }
 }
 
+async function saveRoutineToDatabase() {
+  const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (!session?.user?.id) throw new Error("Inicia sesión para guardar tu rutina.");
+
+  const { error } = await supabaseClient.from("routine_plans").upsert({
+    user_id: session.user.id,
+    day: workoutDay,
+    exercises: plannedExercises,
+    updated_at: new Date().toISOString()
+  }, { onConflict: "user_id,day" });
+  if (error) throw error;
+}
+
+async function loadRoutineFromDatabase(session) {
+  const { data, error } = await supabaseClient
+    .from("routine_plans")
+    .select("exercises")
+    .eq("user_id", session.user.id)
+    .eq("day", workoutDay)
+    .maybeSingle();
+  if (error) throw error;
+
+  if (data) {
+    plannedExercises = Array.isArray(data.exercises)
+      ? data.exercises.filter((exercise) => typeof exercise === "string" && exercise.trim()).map((exercise) => exercise.trim())
+      : [];
+  } else if (plannedExercises.length) {
+    await saveRoutineToDatabase();
+  }
+
+  savePlannedExercises();
+  renderRoutine();
+}
+
+function synchronizeRoutine(session) {
+  const userId = session?.user?.id;
+  if (!userId) {
+    loadedRoutineUserId = null;
+    return Promise.resolve();
+  }
+  if (loadedRoutineUserId === userId) return routineSyncPromise;
+
+  loadedRoutineUserId = userId;
+  routineSyncPromise = loadRoutineFromDatabase(session).catch((error) => {
+    loadedRoutineUserId = null;
+    routineMessage.textContent = error.message || "No se pudo cargar la rutina desde Supabase.";
+  });
+  return routineSyncPromise;
+}
+
 function renderRoutine() {
   routineList.replaceChildren();
   document.querySelector("#routine-count").textContent = `${plannedExercises.length} ${plannedExercises.length === 1 ? "ejercicio" : "ejercicios"}`;
@@ -544,6 +665,7 @@ function createWorkoutEntry(workout) {
   return entry;
 }
 
+// Reconstruye los campos de serie cuando cambia su cantidad, conservando valores escritos.
 function renderSeriesInputs(preserveValues = true) {
   const previousValues = preserveValues
     ? [...seriesInputList.querySelectorAll(".series-input-row")].map((row) => ({
@@ -610,7 +732,7 @@ function formatWeight(weight) {
   return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 }).format(weight);
 }
 
-// Gestiona el inicio y cierre de sesion mediante Supabase.
+// Gestiona el inicio y cierre de sesión mediante Supabase.
 function setupSupabaseAuth() {
   const nav = document.querySelector(".day-nav");
   const loginDialog = document.querySelector("#login-dialog");
@@ -619,13 +741,14 @@ function setupSupabaseAuth() {
 
   if (!nav || !loginDialog || !loginForm || typeof supabaseClient === "undefined") return;
 
-  // Crea el boton compartido en la barra superior de todos los dias.
+  // Crea el boton compartido en la segunda fila de todos los dias.
+  const actions = ensureNavActions(nav);
   const logoutButton = document.createElement("button");
   logoutButton.id = "logout-button";
   logoutButton.type = "button";
   logoutButton.textContent = "Cerrar sesión";
   logoutButton.hidden = true;
-  nav.append(logoutButton);
+  actions.append(logoutButton);
 
   function updateAuthState(session) {
     if (session) {
@@ -645,14 +768,24 @@ function setupSupabaseAuth() {
       const { data, error } = await supabaseClient.auth.getSession();
       if (error) throw error;
       updateAuthState(data.session);
+      loadWorkoutsForSession(data.session);
+      synchronizeRoutine(data.session);
     } catch (error) {
       document.querySelector("#form-message").textContent = error.message || "No se pudo comprobar la sesión.";
     }
   })();
 
   // Reacciona a inicio, cierre y cambios automaticos de sesion.
-  supabaseClient.auth.onAuthStateChange((_event, session) => {
+  supabaseClient.auth.onAuthStateChange((event, session) => {
     updateAuthState(session);
+    queueMicrotask(() => {
+      synchronizeRoutine(session);
+      if (event === "INITIAL_SESSION" || event === "SIGNED_IN") {
+        loadWorkoutsForSession(session);
+      } else if (event === "SIGNED_OUT") {
+        loadWorkoutsForSession(null);
+      }
+    });
   });
 
   loginForm.addEventListener("submit", async (event) => {
@@ -724,6 +857,7 @@ function setupEditableDayNames() {
 
   const editButton = nav.querySelector("#edit-day-names");
   const dialog = document.querySelector("#day-names-dialog");
+  if (editButton) ensureNavActions(nav).append(editButton);
   if (!editButton || !dialog) return;
 
   const form = dialog.querySelector("#day-names-form");

@@ -1,35 +1,168 @@
 # FitRutine
 
-Portafolis personal de Pol Escobar Juarez i aplicació per registrar
-els pesos que aixeco al gimnàs.
+Aplicación web para registrar entrenamientos y pesos de gimnasio. Permite organizar cinco días, personalizar sus nombres, guardar rutinas, registrar series y consultar el progreso.
 
-## Tecnologies
-- HTML
-- CSS
-- JavaScript
-- Supabase (autenticació i base de dades)
-- Python
-- SQLite
+Autor: Pol Escobar Juarez
 
-## Desenvolupament local
+## Qué hace la web
 
-Executa el servidor web des de la carpeta del projecte:
+- Muestra cinco páginas de entrenamiento: `dia-1.html` a `dia-5.html`.
+- Permite cambiar los nombres de los días desde **Edit  hghhppool escoooopol esocbar juarezp9ñou,kjyhfgdxiujhgfar días**.
+- Guarda una rutina de ejercicios por cada día usando `localStorage`.
+- Registra ejercicio, fecha, número de series, peso, repeticiones y tipo de serie.
+- Calcula registros, ejercicios diferentes y carga máxima del día seleccionado.
+- Agrupa el historial por fecha y permite eliminar registros.
+- Permite iniciar y cerrar sesión con Supabase.
+- Permite exportar los datos a JSON e importar una copia previa.
+- Se adapta a ordenador y móvil mediante CSS responsive.
+
+## Tecnologías utilizadas
+
+- **HTML:** estructura de las páginas y formularios.
+- **CSS:** diseño oscuro, componentes, navegación y responsive.
+- **JavaScript:** interacciones, validaciones, renderizado y comunicación con Supabase.
+- **Supabase:** autenticación y base de datos PostgreSQL.
+- **Python:** servidor local y compatibilidad con SQLite.
+- **GitHub Pages:** alojamiento estático de la web publicada.
+
+## Estructura de archivos
+
+```text
+fitrutine/
+├── index.html             Redirige a dia-1.html
+├── dia-1.html ... dia-5.html Páginas de cada día
+├── contacte.html          Información de contacto
+├── gracies.html           Página de confirmación
+├── css/styles.css         Estilos de toda la web
+├── js/script.js           Lógica principal de la aplicación
+├── js/supabase-config.js  URL y clave pública de Supabase
+├── server.py              Servidor local y endpoints SQLite antiguos
+└── README.md              Documentación del proyecto
+```
+
+## Flujo general de funcionamiento
+
+1. El navegador carga una página `dia-*.html` y sus recursos CSS/JavaScript.
+2. `script.js` obtiene el día desde `data-workout-day` del elemento `.dashboard`.
+3. `supabase-config.js` crea el cliente público `supabaseClient`.
+4. `setupSupabaseAuth()` comprueba si hay una sesión iniciada y controla el login.
+5. `initializeDatabase()` consulta los entrenamientos desde Supabase.
+6. El usuario crea una rutina o registra una serie desde los formularios.
+7. `saveWorkoutToDatabase()` guarda primero el entrenamiento y después sus series.
+8. `renderWorkouts()` actualiza estadísticas e historial sin recargar la página.
+9. Exportar e importar usan el mismo modelo de datos en formato JSON.
+
+## Identificadores de los cinco días
+
+| Página | Valor `data-workout-day` |
+|---|---|
+| Día 1 | `chest-back` |
+| Día 2 | `legs` |
+| Día 3 | `arms-shoulders` |
+| Día 4 | `day-4` |
+| Día 5 | `day-5` |
+
+## Funcionamiento de `js/script.js`
+
+- `ensureNavActions()` crea el contenedor de acciones secundarias del menú.
+- `setupEditableDayNames()` carga y guarda los nombres personalizados en `localStorage`.
+- `setupSupabaseAuth()` abre el login, conserva la sesión y controla el cierre de sesión.
+- `initializeDatabase()` descarga entrenamientos y sus series desde Supabase.
+- `saveWorkoutToDatabase()` inserta el entrenamiento y después sus series.
+- `deleteWorkoutFromDatabase()` elimina un entrenamiento de Supabase.
+- `validateWorkout()` valida peso, repeticiones y tipos de serie.
+- `setupWorkoutBackupControls()` crea los botones Exportar e Importar.
+- `exportWorkoutsToJson()` descarga todos los datos como `fitrutine-backup.json`.
+- `importWorkoutsFromJsonFile()` valida, evita duplicados e importa registros JSON.
+- `renderWorkouts()` actualiza estadísticas, grupos por fecha e historial.
+- `renderSeriesInputs()` crea dinámicamente los campos de cada serie.
+- `renderRoutine()` muestra la rutina planificada del día.
+- `formatDate()` y `formatWeight()` formatean fecha y peso para España.
+
+## Modelo de datos
+
+```javascript
+{
+  id: "uuid",
+  day: "chest-back",
+  exercise: "Press banca",
+  sets: 3,
+  date: "2026-12-09",
+  series: [
+    { weight: 60, reps: 10, type: "Normal" },
+    { weight: 60, reps: 8, type: "Al fallo" }
+  ]
+}
+```
+
+- `day` identifica el día de entrenamiento.
+- `exercise` contiene el nombre del ejercicio.
+- `sets` coincide con la cantidad de elementos de `series`.
+- `date` usa formato ISO `AAAA-MM-DD`.
+- `series` contiene peso, repeticiones y tipo de cada serie.
+
+## Base de datos de Supabase
+
+La aplicación actual usa las tablas siguientes:
+
+- `workouts`: `id`, `day`, `exercise`, `date`, `created_at`.
+- `workout_sets`: `id`, `workout_id`, `position`, `weight`, `reps`, `type`.
+- `routine_plans`: `user_id`, `day`, `exercises` (JSON), `updated_at`.
+
+`workout_id` relaciona cada serie con su entrenamiento. Las políticas Row Level Security deben permitir únicamente las operaciones previstas por el usuario autenticado.
+
+Ejecuta una vez el contenido de `supabase-schema.sql` en el SQL Editor de Supabase para crear `routine_plans` y sus políticas RLS. La aplicación sincroniza una rutina por usuario y día; si encuentra una rutina local antigua y todavía no existe una remota para ese día, la migra automáticamente.
+
+## Rutinas y caché local
+
+La rutina se guarda en Supabase por usuario y día. También se conserva una copia en `localStorage` para cargar la interfaz rápidamente:
+
+```text
+fitrutine.routine.v1.chest-back
+fitrutine.routine.v1.legs
+fitrutine.routine.v1.arms-shoulders
+fitrutine.routine.v1.day-4
+fitrutine.routine.v1.day-5
+```
+
+Los nombres personalizados se guardan en `fitrutine.dayNames.v1`. Limpiar los datos del navegador elimina estas preferencias y la caché local, pero no elimina los entrenamientos ni las rutinas almacenados en Supabase.
+
+## Exportar e importar
+
+**Exportar** crea `fitrutine-backup.json` con todos los registros disponibles. **Importar** acepta un máximo de 2 MB y valida UUID, día, fecha, series, peso, repeticiones y tipo. Los UUID existentes se omiten para evitar duplicados.
+
+## Sistema visual responsive
+
+- `:root` define colores y variables globales.
+- `.topbar` contiene la marca y el texto superior.
+- `.day-nav` contiene los enlaces de los días.
+- `.day-nav-actions` muestra Editar, Exportar, Importar y Cerrar sesión debajo.
+- `.dashboard` limita el ancho principal de la página.
+- `.stats` muestra registros, ejercicios y carga máxima.
+- `.content-grid` coloca el formulario y el historial en columnas.
+- Las media queries reorganizan paneles y menú en pantallas pequeñas.
+
+La segunda fila se consigue con `flex-wrap: wrap` y `flex: 0 0 100%` en `.day-nav-actions`.
+
+## Desarrollo local
+
+Ejecuta el servidor web desde la carpeta del proyecto:
 
 ```powershell
 & "$env:LocalAppData\Programs\Python\Python312\python.exe" server.py
 ```
 
-Després obre: http://127.0.0.1:5500/dia-1.html
+Después abre: http://127.0.0.1:5500/dia-1.html
 
-L'inici de sessió i els entrenaments (incloses les sèries) s'emmagatzemen a Supabase. La configuració del client es troba a `js/supabase-config.js` i les taules utilitzen Row Level Security.
+El inicio de sesión, los entrenamientos, las series y las rutinas se almacenan en Supabase. La configuración del cliente está en `js/supabase-config.js` y las tablas utilizan Row Level Security.
 
-El servidor Python encara inicialitza `fitrutine.db` i manté endpoints SQLite antics, però el flux actual d'entrenaments i les funcions **Exportar** i **Importar** utilitzen Supabase directament des del navegador.
+El servidor Python todavía crea `fitrutine.db` y mantiene endpoints SQLite antiguos. Sin embargo, el flujo actual de entrenamientos y las funciones **Exportar** e **Importar** usan Supabase directamente desde el navegador.
 
-`fitrutine.db` i `__pycache__/` estan exclosos del repositori perquè contenen dades locals i fitxers generats.
+`fitrutine.db` y `__pycache__/` quedan excluidos del repositorio porque contienen datos locales y archivos generados.
 
-## Publicació a GitHub Pages
+## Publicación en GitHub Pages
 
-GitHub Pages serveix HTML, CSS i JavaScript, però no executa `server.py`. La web publicada continua utilitzant Supabase per a l'autenticació, les dades dels entrenaments i les funcions d'exportació i importació.
+GitHub Pages sirve HTML, CSS y JavaScript, pero no ejecuta `server.py`. La web publicada continúa usando Supabase para autenticación, datos de entrenamientos y las funciones de exportación e importación.
 
 ## Web publicada
 https://pescobar-bit.github.io/fitrutine/

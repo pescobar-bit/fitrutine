@@ -4,6 +4,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
+# Rutas absolutas permiten servir los archivos estén donde estén abiertos.
 ROOT = Path(__file__).resolve().parent
 DB_PATH = ROOT / "fitrutine.db"
 
@@ -14,6 +15,7 @@ def db_connection():
     return connection
 
 
+# Crea la tabla antigua si no existe y mantiene compatibilidad con el servidor local.
 def init_db():
     with db_connection() as connection:
         connection.execute("""
@@ -29,10 +31,12 @@ def init_db():
         """)
 
 
+# Servidor HTTP que también conserva los endpoints antiguos de SQLite.
 class FitRutineHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
+    # Convierte datos Python a JSON y añade las cabeceras HTTP necesarias.
     def send_json(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -41,6 +45,7 @@ class FitRutineHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    # Responde archivos estáticos y endpoints antiguos de lectura/exportación.
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/api/workouts":
