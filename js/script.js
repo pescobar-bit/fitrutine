@@ -36,6 +36,8 @@ const routineInput = document.querySelector("#routine-exercise");
 const routineList = document.querySelector("#routine-list");
 const routineMessage = document.querySelector("#routine-message");
 const routineStorageKey = `fitrutine.routine.v1.${workoutDay}`;
+const workoutDayKeys = ["chest-back", "legs", "arms-shoulders", "day-4", "day-5"];
+const selectedHistoryDays = new Set([workoutDay]);
 let allWorkouts = [];
 let workouts = allWorkouts.filter((workout) => workout.day === workoutDay);
 let workoutLoadPromise = null;
@@ -47,6 +49,7 @@ let routineSyncPromise = Promise.resolve();
 let loadedRoutineUserId = null;
 
 setupSupabaseAuth();
+setupHistoryDayFilter();
 
 dateInput.value = new Date().toISOString().slice(0, 10);
 renderSeriesInputs();
@@ -97,6 +100,7 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
+// Borra de Supabase el entrenamiento pulsado y actualiza la lista visible.
 historyList.addEventListener("click", async (event) => {
   const deleteButton = event.target.closest("[data-delete-id]");
   if (!deleteButton) return;
@@ -114,6 +118,7 @@ historyList.addEventListener("click", async (event) => {
   }
 });
 
+// Añade un ejercicio nuevo a la rutina del día actual.
 routineForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   await routineSyncPromise;
@@ -139,6 +144,7 @@ routineForm.addEventListener("submit", async (event) => {
   }
 });
 
+// Permite elegir un ejercicio de la rutina o quitarlo de ella.
 routineList.addEventListener("click", async (event) => {
   await routineSyncPromise;
   const useButton = event.target.closest("[data-use-exercise]");
@@ -185,6 +191,7 @@ async function initializeDatabase(userId, generation) {
     workouts = allWorkouts.filter((workout) => workout.day === workoutDay);
     loadedWorkoutUserId = userId;
     renderWorkouts();
+    showMonthlyTrainingReminder(userId);
   } catch (error) {
     if (generation === workoutLoadGeneration) {
       message.textContent = error.message || "No se pudieron cargar los entrenamientos.";
@@ -192,6 +199,7 @@ async function initializeDatabase(userId, generation) {
   }
 }
 
+// Carga los entrenamientos de la cuenta activa o limpia los datos al cerrar sesión.
 function loadWorkoutsForSession(session) {
   const userId = session?.user?.id;
   if (!userId) {
@@ -251,6 +259,7 @@ async function saveWorkoutToDatabase(workout, id = null) {
   }
 }
 
+// Elimina de Supabase un entrenamiento identificado por su ID.
 async function deleteWorkoutFromDatabase(id) {
   try {
     const { error } = await supabaseClient.from("workouts").delete().eq("id", id);
@@ -260,6 +269,7 @@ async function deleteWorkoutFromDatabase(id) {
   }
 }
 
+// Comprueba que el ejercicio y cada serie respeten los límites permitidos.
 function validateWorkout(workout) {
   const allowedTypes = ["Normal", "Al fallo", "Calentamiento", "Dropset"];
   if (!workout.exercise || workout.exercise.length > 60) return "El ejercicio debe tener entre 1 y 60 caracteres.";
@@ -276,6 +286,7 @@ function validateWorkout(workout) {
   return "";
 }
 
+// Añade al menú los controles para exportar todos los datos o importar una copia.
 function setupWorkoutBackupControls() {
   const nav = document.querySelector(".day-nav");
   if (!nav) return;
@@ -313,14 +324,25 @@ function setupWorkoutBackupControls() {
   actions.append(importButton, fileInput);
 }
 
-async function exportWorkoutsToJson() {
-  message.textContent = "Preparando la exportación...";
+// Descarga un JSON con todos los días o solo con los días seleccionados.
+async function exportWorkoutsToJson(days = null, statusTarget = message) {
+  const exportDays = days
+    ? [...new Set(days)].filter((day) => workoutDayKeys.includes(day)).sort((first, second) => workoutDayKeys.indexOf(first) - workoutDayKeys.indexOf(second))
+    : null;
+  if (exportDays && exportDays.length === 0) {
+    statusTarget.textContent = "Selecciona al menos un día para exportar.";
+    return;
+  }
+
+  statusTarget.textContent = "Preparando la exportación...";
   try {
     const databaseWorkouts = [];
     for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await supabaseClient
+      let query = supabaseClient
         .from("workouts")
-        .select("id, day, exercise, date, created_at, workout_sets(position, weight, reps, type)")
+        .select("id, day, exercise, date, created_at, workout_sets(position, weight, reps, type)");
+      if (exportDays) query = query.in("day", exportDays);
+      const { data, error } = await query
         .order("date", { ascending: false })
         .order("created_at", { ascending: false })
         .range(offset, offset + 999);
@@ -346,17 +368,83 @@ async function exportWorkoutsToJson() {
     const url = URL.createObjectURL(blob);
     const downloadLink = document.createElement("a");
     downloadLink.href = url;
-    downloadLink.download = "fitrutine-backup.json";
+    const dayNumbers = exportDays?.map((day) => workoutDayKeys.indexOf(day) + 1);
+    downloadLink.download = dayNumbers
+      ? `fitrutine-dias-${dayNumbers.join("-")}.json`
+      : "fitrutine-backup.json";
     document.body.append(downloadLink);
     downloadLink.click();
     downloadLink.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    message.textContent = `Exportación completada: ${backup.length} registros.`;
+    const dayLabels = exportDays?.map((day) => {
+      const index = workoutDayKeys.indexOf(day);
+      return document.querySelector(`.day-nav [data-day-index="${index}"]`)?.textContent || `Día ${index + 1}`;
+    });
+    const daySummary = dayLabels ? ` de ${dayLabels.join(", ")}` : "";
+    statusTarget.textContent = `Exportación completada: ${backup.length} registros${daySummary}.`;
   } catch (error) {
-    message.textContent = error.message || "No se pudo exportar el archivo.";
+    statusTarget.textContent = error.message || "No se pudo exportar el archivo.";
   }
 }
 
+// Muestra una vez al mes un aviso si hubo entrenamientos durante el mes anterior.
+function showMonthlyTrainingReminder(userId) {
+  const now = new Date();
+  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const storageKey = `fitrutine.monthly-reminder.v1.${userId}`;
+  try {
+    if (localStorage.getItem(storageKey) === currentMonth) return;
+    localStorage.setItem(storageKey, currentMonth);
+  } catch {
+    return;
+  }
+
+  const previousMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const previousMonthKey = `${previousMonth.getFullYear()}-${String(previousMonth.getMonth() + 1).padStart(2, "0")}`;
+  if (!allWorkouts.some(({ date }) => date.startsWith(previousMonthKey))) return;
+
+  const dialog = document.createElement("dialog");
+  dialog.className = "day-names-dialog monthly-reminder-dialog";
+  dialog.setAttribute("aria-labelledby", "monthly-reminder-title");
+
+  const form = document.createElement("form");
+  form.method = "dialog";
+  const heading = document.createElement("div");
+  heading.className = "dialog-heading";
+  const title = document.createElement("h2");
+  title.id = "monthly-reminder-title";
+  title.textContent = "¡Un mes más entrenando!";
+  heading.append(title);
+
+  const description = document.createElement("p");
+  description.className = "monthly-reminder-copy";
+  description.textContent = "Has registrado entrenamientos durante el mes pasado. Te recomendamos exportar una copia de todo tu historial y, cuando la hayas guardado, eliminar de la web los registros que ya no quieras conservar. No se borrará nada automáticamente.";
+
+  const exportButton = document.createElement("button");
+  exportButton.className = "submit-button";
+  exportButton.type = "button";
+  exportButton.textContent = "Exportar historial";
+  const exportStatus = document.createElement("p");
+  exportStatus.className = "form-message monthly-reminder-status";
+  exportStatus.setAttribute("role", "status");
+  exportStatus.setAttribute("aria-live", "polite");
+  exportButton.addEventListener("click", async () => {
+    await exportWorkoutsToJson();
+    exportStatus.textContent = message.textContent;
+  });
+
+  const closeButton = document.createElement("button");
+  closeButton.className = "dialog-close";
+  closeButton.type = "submit";
+  closeButton.textContent = "Ahora no";
+
+  form.append(heading, description, exportButton, exportStatus, closeButton);
+  dialog.append(form);
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+// Lee una copia JSON, valida sus registros y guarda los que todavía no existen.
 async function importWorkoutsFromJsonFile(file) {
   if (file.size > 2 * 1024 * 1024) {
     message.textContent = "El archivo supera el límite de 2 MB.";
@@ -403,6 +491,7 @@ async function importWorkoutsFromJsonFile(file) {
   }
 }
 
+// Comprueba que un registro importado tenga fechas, series y valores válidos.
 function validateImportedWorkout(record) {
   if (!record || typeof record !== "object" || Array.isArray(record)) return null;
   if (typeof record.id !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(record.id)) return null;
@@ -425,6 +514,7 @@ function validateImportedWorkout(record) {
   return validateWorkout(workout) ? null : workout;
 }
 
+// Incorpora los registros importados a la memoria y vuelve a pintar el historial.
 function updateWorkoutsAfterImport(importedWorkouts) {
   if (importedWorkouts.length === 0) return;
   allWorkouts.unshift(...importedWorkouts);
@@ -432,34 +522,39 @@ function updateWorkoutsAfterImport(importedWorkouts) {
   renderWorkouts();
 }
 
+// Prepara el resumen con las cantidades importadas, duplicadas y descartadas.
 function importSummary(importedCount, duplicateCount, invalidCount) {
   return `Importación: ${importedCount} importados, ${duplicateCount} omitidos por duplicados y ${invalidCount} omitidos por no ser válidos.`;
 }
 
+// Actualiza estadísticas e historial según el día actual y los días seleccionados.
 function renderWorkouts() {
   historyList.replaceChildren();
+  const historyWorkouts = allWorkouts.filter((workout) => selectedHistoryDays.has(workout.day));
   document.querySelector("#stat-records").textContent = String(workouts.length);
   document.querySelector("#stat-exercises").textContent = String(new Set(workouts.map(({ exercise }) => exercise.toLowerCase())).size);
   const maximumWeight = Math.max(0, ...workouts.flatMap(({ series }) => series.map(({ weight }) => weight)));
   document.querySelector("#stat-max").textContent = workouts.length
     ? formatWeight(maximumWeight)
     : "0";
-  document.querySelector("#history-count").textContent = `${workouts.length} ${workouts.length === 1 ? "registro" : "registros"}`;
+  document.querySelector("#history-count").textContent = `${historyWorkouts.length} ${historyWorkouts.length === 1 ? "registro" : "registros"}`;
   renderExerciseSuggestions();
 
-  if (workouts.length === 0) {
+  if (historyWorkouts.length === 0) {
     const emptyState = document.createElement("div");
     emptyState.className = "empty-state";
     const title = document.createElement("strong");
-    title.textContent = "Aún no hay registros";
+    title.textContent = selectedHistoryDays.size ? "Aún no hay registros" : "Selecciona al menos un día";
     const description = document.createElement("p");
-    description.textContent = "Añade tu primer ejercicio para empezar a seguir tu progreso.";
+    description.textContent = selectedHistoryDays.size
+      ? "Añade tu primer ejercicio para empezar a seguir tu progreso."
+      : "Marca los días que quieres incluir en el historial.";
     emptyState.append(title, description);
     historyList.append(emptyState);
     return;
   }
 
-  const sortedWorkouts = [...workouts].sort((first, second) => second.date.localeCompare(first.date));
+  const sortedWorkouts = [...historyWorkouts].sort((first, second) => second.date.localeCompare(first.date));
   const dateGroups = new Map();
 
   sortedWorkouts.forEach((workout) => {
@@ -472,6 +567,52 @@ function renderWorkouts() {
   });
 }
 
+// Crea las casillas para combinar días y el botón que exporta esa selección.
+function setupHistoryDayFilter() {
+  const filter = document.createElement("fieldset");
+  filter.className = "history-day-filter";
+  const legend = document.createElement("legend");
+  legend.textContent = "Combinar días";
+  filter.append(legend);
+
+  document.querySelectorAll(".day-nav [data-day-index]").forEach((link) => {
+    const index = Number(link.dataset.dayIndex);
+    const day = workoutDayKeys[index];
+    if (!day) return;
+
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.dataset.historyDay = day;
+    checkbox.checked = day === workoutDay;
+    label.append(checkbox, document.createTextNode(link.textContent));
+    filter.append(label);
+  });
+
+  const exportButton = document.createElement("button");
+  exportButton.className = "history-export-button";
+  exportButton.type = "button";
+  exportButton.textContent = "Exportar selección";
+  exportButton.disabled = selectedHistoryDays.size === 0;
+  exportButton.addEventListener("click", () => exportWorkoutsToJson([...selectedHistoryDays], exportStatus));
+  const exportStatus = document.createElement("span");
+  exportStatus.className = "history-export-status";
+  exportStatus.setAttribute("role", "status");
+  exportStatus.setAttribute("aria-live", "polite");
+  filter.append(exportButton, exportStatus);
+
+  historyList.before(filter);
+  filter.addEventListener("change", (event) => {
+    const checkbox = event.target.closest("input[data-history-day]");
+    if (!checkbox) return;
+    if (checkbox.checked) selectedHistoryDays.add(checkbox.dataset.historyDay);
+    else selectedHistoryDays.delete(checkbox.dataset.historyDay);
+    exportButton.disabled = selectedHistoryDays.size === 0;
+    renderWorkouts();
+  });
+}
+
+// Recupera del navegador la rutina guardada para el día actual.
 function loadPlannedExercises() {
   try {
     const savedExercises = JSON.parse(localStorage.getItem(routineStorageKey) || "[]");
@@ -483,6 +624,7 @@ function loadPlannedExercises() {
   }
 }
 
+// Guarda en el navegador la rutina actual como copia local.
 function savePlannedExercises() {
   try {
     localStorage.setItem(routineStorageKey, JSON.stringify(plannedExercises));
@@ -493,6 +635,7 @@ function savePlannedExercises() {
   }
 }
 
+// Guarda o actualiza en Supabase la rutina del usuario para este día.
 async function saveRoutineToDatabase() {
   const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
   if (sessionError) throw sessionError;
@@ -507,6 +650,7 @@ async function saveRoutineToDatabase() {
   if (error) throw error;
 }
 
+// Carga desde Supabase la rutina del usuario y conserva una copia local.
 async function loadRoutineFromDatabase(session) {
   const { data, error } = await supabaseClient
     .from("routine_plans")
@@ -528,6 +672,7 @@ async function loadRoutineFromDatabase(session) {
   renderRoutine();
 }
 
+// Evita cargas repetidas y sincroniza la rutina con la cuenta iniciada.
 function synchronizeRoutine(session) {
   const userId = session?.user?.id;
   if (!userId) {
@@ -544,6 +689,7 @@ function synchronizeRoutine(session) {
   return routineSyncPromise;
 }
 
+// Dibuja la rutina en pantalla y actualiza las opciones del formulario.
 function renderRoutine() {
   routineList.replaceChildren();
   document.querySelector("#routine-count").textContent = `${plannedExercises.length} ${plannedExercises.length === 1 ? "ejercicio" : "ejercicios"}`;
@@ -598,6 +744,7 @@ function renderRoutine() {
   });
 }
 
+// Añade al autocompletado los ejercicios registrados en el día actual.
 function renderExerciseSuggestions() {
   const suggestions = document.querySelector("#exercise-suggestions");
   const exercises = [...new Set(allWorkouts
@@ -611,6 +758,7 @@ function renderExerciseSuggestions() {
   }));
 }
 
+// Construye el bloque del historial que reúne los ejercicios de una fecha.
 function createDateGroup(date, dateWorkouts) {
   const group = document.createElement("section");
   group.className = "week-group";
@@ -632,6 +780,7 @@ function createDateGroup(date, dateWorkouts) {
   return group;
 }
 
+// Construye la tarjeta con el ejercicio, sus series y su botón para borrarlo.
 function createWorkoutEntry(workout) {
   const entry = document.createElement("article");
   entry.className = "workout-entry";
@@ -642,7 +791,10 @@ function createWorkoutEntry(workout) {
   name.textContent = workout.exercise;
   const description = document.createElement("p");
   description.className = "entry-details";
-  description.textContent = `${workout.series.length} series · ${formatDate(workout.date)}`;
+  const dayIndex = workoutDayKeys.indexOf(workout.day);
+  const dayLink = document.querySelector(`.day-nav [data-day-index="${dayIndex}"]`);
+  const dayLabel = dayLink?.textContent || `Día ${dayIndex + 1}`;
+  description.textContent = `${dayLabel} · ${workout.series.length} series · ${formatDate(workout.date)}`;
   const seriesDetails = document.createElement("div");
   seriesDetails.className = "entry-weights";
   workout.series.forEach(({ weight, reps, type }, index) => {
@@ -710,6 +862,7 @@ function renderSeriesInputs(preserveValues = true) {
   }
 }
 
+// Crea una etiqueta y un campo numérico para los datos de una serie.
 function createSeriesField(labelText, name, min, max, step, value) {
   const label = document.createElement("label");
   label.className = "field";
@@ -728,6 +881,7 @@ function createSeriesField(labelText, name, min, max, step, value) {
   return label;
 }
 
+// Formatea un peso con las convenciones numéricas de España.
 function formatWeight(weight) {
   return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 }).format(weight);
 }
@@ -750,6 +904,7 @@ function setupSupabaseAuth() {
   logoutButton.hidden = true;
   actions.append(logoutButton);
 
+  // Muestra u oculta las opciones de sesión según el estado de autenticación.
   function updateAuthState(session) {
     if (session) {
       logoutButton.hidden = false;
@@ -818,6 +973,7 @@ function setupSupabaseAuth() {
   });
 }
 
+// Carga los nombres personalizados de los días y configura su edición.
 function setupEditableDayNames() {
   const nav = document.querySelector(".day-nav");
   if (!nav) return;
@@ -894,6 +1050,7 @@ function setupEditableDayNames() {
   });
 }
 
+// Convierte una fecha AAAA-MM-DD a un formato legible en español.
 function formatDate(date) {
   const [year, month, day] = date.split("-").map(Number);
   return new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric" })

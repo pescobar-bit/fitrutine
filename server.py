@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent
 DB_PATH = ROOT / "fitrutine.db"
 
 
+# Abre la base SQLite y devuelve las filas accesibles por nombre de columna.
 def db_connection():
     connection = sqlite3.connect(DB_PATH)
     connection.row_factory = sqlite3.Row
@@ -33,6 +34,7 @@ def init_db():
 
 # Servidor HTTP que también conserva los endpoints antiguos de SQLite.
 class FitRutineHandler(SimpleHTTPRequestHandler):
+    # Configura el directorio desde el que se sirven los archivos de la web.
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
@@ -91,6 +93,7 @@ class FitRutineHandler(SimpleHTTPRequestHandler):
 
         super().do_GET()
 
+    # Guarda uno o varios entrenamientos enviados en formato JSON.
     def do_POST(self):
         path = urlparse(self.path).path
         if path not in ("/api/workouts", "/api/workouts/bulk"):
@@ -120,6 +123,7 @@ class FitRutineHandler(SimpleHTTPRequestHandler):
                 ))
         self.send_json(201, {"saved": len(workouts)})
 
+    # Elimina de la base local el entrenamiento indicado en la ruta.
     def do_DELETE(self):
         path = urlparse(self.path).path
         if not path.startswith("/api/workouts/"):
@@ -132,6 +136,7 @@ class FitRutineHandler(SimpleHTTPRequestHandler):
         self.send_json(200, {"deleted": workout_id})
 
 
+# Prepara la base antigua e inicia el servidor local al ejecutar este archivo.
 if __name__ == "__main__":
     init_db()
     server = ThreadingHTTPServer(("127.0.0.1", 5500), FitRutineHandler)
