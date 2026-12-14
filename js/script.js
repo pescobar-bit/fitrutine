@@ -1,3 +1,12 @@
+// Registra la PWA con una ruta relativa para que funcione en GitHub Pages.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch((error) => {
+      console.error("No se pudo registrar el service worker:", error);
+    });
+  });
+}
+
 // Configuración compartida y nombres usados si todavía no hay nombres personalizados.
 const dayNamesStorageKey = "fitrutine.dayNames.v1";
 const defaultDayNames = ["Día 1", "Día 2", "Día 3", "Día 4", "Día 5"];

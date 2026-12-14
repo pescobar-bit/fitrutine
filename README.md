@@ -7,7 +7,7 @@ Autor: Pol Escobar Juarez
 ## Qué hace la web
 
 - Muestra cinco páginas de entrenamiento: `dia-1.html` a `dia-5.html`.
-- Permite cambiar los nombres de los días desde **Edit  hghhppool escoooopol esocbar juarezp9ñou,kjyhfgdxiujhgfar días**.
+- Permite cambiar los nombres de los días desde **Editar días**.
 - Guarda una rutina de ejercicios por cada día usando `localStorage`.
 - Registra ejercicio, fecha, número de series, peso, repeticiones y tipo de serie.
 - Calcula registros, ejercicios diferentes y carga máxima del día seleccionado.
@@ -15,6 +15,83 @@ Autor: Pol Escobar Juarez
 - Permite iniciar y cerrar sesión con Supabase.
 - Permite exportar los datos a JSON e importar una copia previa.
 - Se adapta a ordenador y móvil mediante CSS responsive.
+
+## Cambios recientes documentados
+
+### Nombres editables de los días
+
+Los nombres personalizados se leen de `localStorage` al cargar cada página y se guardan al enviar el formulario de **Editar días**.
+
+Clave utilizada:
+
+```text
+fitrutine.dayNames.v1
+```
+
+La función `setupEditableDayNames()` de `js/script.js` realiza estos pasos:
+
+1. Lee la lista guardada desde `localStorage`.
+2. Si no existe una lista válida, usa `Día 1` hasta `Día 5`.
+3. Sustituye el texto de los enlaces según su `data-day-index`.
+4. Cambia también el título de la página y el título de la pestaña.
+5. Al pulsar el botón, coloca los nombres actuales dentro de los campos del diálogo.
+6. Al guardar, limpia espacios vacíos, usa nombres predeterminados si corresponde y escribe la lista JSON en `localStorage`.
+7. Actualiza inmediatamente `dayNames`, los enlaces y el título sin recargar.
+
+La corrección principal fue añadir `dayNames = names` después del guardado. Antes, la interfaz visual podía cambiar, pero la variable interna conservaba los nombres antiguos y el diálogo podía mostrarlos al volver a abrirse.
+
+Los diálogos de todas las páginas tienen `aria-labelledby` y un título identificado por `id`, como `day-names-title` o `login-title`. Esto soluciona los errores de accesibilidad de los elementos `<dialog>`.
+
+### Menú vertical en móvil
+
+La media query `@media (max-width: 600px)` de `css/styles.css` cambia `.day-nav` a una cuadrícula de una sola columna.
+
+El resultado móvil es:
+
+```text
+Día 1
+Día 2
+Día 3
+Día 4
+Día 5
+Editar días
+Exportar
+Importar
+Cerrar sesión
+```
+
+**Cerrar sesión** puede no aparecer si todavía no existe una sesión iniciada.
+
+Elementos y responsabilidades:
+
+- `.day-nav`: contiene los enlaces y el contenedor de acciones.
+- `.day-nav-actions`: agrupa Editar días, Exportar, Importar y Cerrar sesión.
+- `ensureNavActions()` crea `.day-nav-actions` si todavía no existe.
+- `setupEditableDayNames()` crea o usa el botón **Editar días** y abre el diálogo.
+- `setupWorkoutBackupControls()` crea **Exportar** e **Importar**.
+- `setupSupabaseAuth()` crea **Cerrar sesión** y lo muestra solo con una sesión activa.
+
+Fragmento principal del CSS:
+
+```css
+@media (max-width: 600px) {
+  .day-nav {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .day-nav-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .day-nav a,
+  .day-nav > button,
+  .day-nav-actions button {
+    width: 100%;
+  }
+}
+```
 
 ## Tecnologías utilizadas
 

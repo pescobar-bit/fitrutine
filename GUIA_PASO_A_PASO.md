@@ -2,17 +2,134 @@
 
 Esta guía explica qué se ha añadido a la web, cómo utilizarlo y qué ocurre con tus datos. Está escrita para poder seguirla sin conocimientos de programación.
 
-## 1. Menú adaptable al móvil
+## 1. Personalizar los nombres de los días
 
-El menú de los cinco días se reorganiza cuando la pantalla es estrecha:
+Puedes cambiar los nombres que aparecen encima de las cinco páginas:
 
-1. Los cinco días aparecen en columnas iguales.
-2. Los botones de personalización y las acciones del menú ocupan filas separadas.
-3. En una pantalla grande, el menú conserva su distribución habitual.
+1. Pulsa **Editar días**.
+2. Se abre una ventana con cinco campos, uno por día.
+3. Escribe el nombre que quieras en cada campo.
+4. Pulsa **Guardar nombres**.
+5. Los nombres se cambian inmediatamente en el menú y en el título de la página actual.
 
-Esto solo cambia la presentación. Los enlaces siguen llevando a las mismas páginas.
+Si la página se abre otra vez o se navega a otro día, el navegador vuelve a leer los nombres guardados. Los nombres se conservan en `localStorage`, dentro de la clave `fitrutine.dayNames.v1`.
 
-## 2. Combinar historiales
+### Qué hacía fallar el guardado
+
+El archivo visible podía actualizarse, pero la variable JavaScript `dayNames` seguía conteniendo los nombres anteriores. Por eso, al abrir de nuevo **Editar días**, los campos podían volver a mostrar los nombres viejos aunque el menú ya hubiera cambiado.
+
+Se corrigió haciendo que `dayNames = names` después de guardar. Así, la memoria JavaScript y el almacenamiento local pasan a tener los mismos nombres.
+
+### Código de nombres personalizados
+
+La función principal es `setupEditableDayNames()` de `js/script.js`:
+
+```javascript
+const storedNames = JSON.parse(localStorage.getItem(dayNamesStorageKey) || "[]");
+```
+
+Esta línea intenta leer los nombres guardados en el navegador.
+
+```javascript
+nav.querySelectorAll("[data-day-index]").forEach((link) => {
+  const index = Number(link.dataset.dayIndex);
+  link.textContent = dayNames[index];
+});
+```
+
+Esta parte reemplaza `Día 1`, `Día 2`, etc. por los nombres personalizados. `data-day-index` indica qué posición corresponde a cada enlace.
+
+```javascript
+const names = [...form.querySelectorAll(".day-name-fields input")].map((input, index) =>
+  input.value.trim() || defaultDayNames[index]
+);
+```
+
+Lee los cinco campos. Si uno se deja vacío, usa su nombre original como respaldo.
+
+```javascript
+localStorage.setItem(dayNamesStorageKey, JSON.stringify(names));
+dayNames = names;
+dialog.close();
+```
+
+Guarda los nombres como una lista JSON, actualiza la memoria y cierra la ventana.
+
+Si `localStorage` falla, la función mantiene el diálogo abierto y cambia el botón a **No se pudo guardar**, evitando que parezca que se completó una operación que no se hizo.
+
+Las páginas `dia-1.html` a `dia-5.html` usan `aria-labelledby` para conectar cada diálogo con su título visible. Esto permite que lectores de pantalla anuncien correctamente el nombre de la ventana.
+
+## 2. Menú adaptable al móvil
+
+El menú se reorganiza cuando la pantalla tiene una anchura máxima de 600 píxeles:
+
+1. Los cinco enlaces se colocan uno debajo de otro.
+2. **Editar días** ocupa una fila completa.
+3. **Exportar** ocupa una fila completa.
+4. **Importar** ocupa una fila completa.
+5. **Cerrar sesión** ocupa una fila completa cuando existe una sesión iniciada.
+6. En pantallas grandes, el menú conserva su distribución horizontal habitual.
+
+Esto afecta únicamente a la presentación. Los enlaces siguen llevando a las mismas páginas y los botones siguen ejecutando las mismas funciones.
+
+### Código del menú móvil
+
+La regla se encuentra en `css/styles.css` dentro de:
+
+```css
+@media (max-width: 600px) {
+```
+
+```css
+.day-nav {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+```
+
+`display: grid` activa una cuadrícula y `grid-template-columns: 1fr` crea una sola columna. Por eso cada elemento pasa a ocupar una fila vertical.
+
+```css
+.day-nav a {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+}
+```
+
+Hace que cada enlace del día use el ancho disponible.
+
+```css
+.day-nav-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  width: 100%;
+  gap: 4px;
+}
+
+.day-nav-actions button,
+.day-nav > button {
+  width: 100%;
+  min-height: 42px;
+}
+```
+
+Coloca las acciones secundarias en otra columna única y hace que los botones tengan 42 píxeles mínimos de altura, una altura adecuada para el tacto en móvil.
+
+### Funciones que crean las acciones del menú
+
+`ensureNavActions(nav)` busca si ya existe `.day-nav-actions`. Si no existe, crea ese contenedor y lo añade al menú. Evita que el código genere varios contenedores duplicados.
+
+`setupEditableDayNames()` obtiene el botón `#edit-day-names`, mueve el botón al contenedor de acciones y conecta la apertura del diálogo.
+
+`setupWorkoutBackupControls()` crea los botones:
+
+- `#export-database`: ejecuta `exportWorkoutsToJson()`.
+- `#import-database`: abre el selector de archivo; el archivo pasa a `importWorkoutsFromJsonFile()`.
+
+`setupSupabaseAuth()` crea `#logout-button`. El botón se oculta con `logoutButton.hidden = true` cuando no hay sesión y se muestra con `logoutButton.hidden = false` cuando sí existe una sesión iniciada.
+
+## 3. Combinar historiales
 
 Puedes ver registros de varios días juntos sin moverlos de su día original:
 
@@ -27,7 +144,7 @@ Al entrar en una página, su día aparece marcado inicialmente. El contador del 
 
 La selección es temporal: al recargar la página vuelve a quedar marcado únicamente el día actual.
 
-## 3. Exportar solo los días seleccionados
+## 4. Exportar solo los días seleccionados
 
 Para crear un archivo con una combinación concreta:
 
@@ -43,7 +160,7 @@ Si desmarcas todos los días, el botón queda desactivado. El resultado de la ex
 
 El botón **Exportar** del menú sigue descargando una copia completa de todos tus días, llamada `fitrutine-backup.json`. La exportación de selección y la copia completa son opciones distintas.
 
-## 4. Aviso mensual
+## 5. Aviso mensual
 
 El aviso se comprueba después de iniciar sesión y cargar los entrenamientos:
 
@@ -61,7 +178,7 @@ El aviso se muestra como máximo una vez por mes y por cuenta en ese navegador. 
 
 **La web no elimina registros automáticamente.** Después de exportar y comprobar que guardaste el archivo, puedes borrar manualmente los registros que ya no quieras conservar en línea mediante el botón **×** de cada registro del historial. No existe un botón para borrar todos los registros de una vez.
 
-## 5. Qué se cambió por dentro
+## 6. Qué se cambió por dentro
 
 - En `css/styles.css` se añadieron reglas para reorganizar el menú en pantallas pequeñas y para presentar las casillas y el botón de exportación.
 - En `js/script.js` se añadió el selector de días. La lista del historial usa los días marcados, pero las estadísticas y el formulario mantienen el día actual.
