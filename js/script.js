@@ -1023,6 +1023,7 @@ function setupEditableDayNames() {
     form.querySelectorAll(".day-name-fields input").forEach((input, index) => {
       input.value = dayNames[index];
     });
+    form.querySelector(".submit-button").textContent = "Guardar nombres";
     dialog.showModal();
   });
 
@@ -1031,7 +1032,16 @@ function setupEditableDayNames() {
     const names = [...form.querySelectorAll(".day-name-fields input")].map((input, index) =>
       input.value.trim() || defaultDayNames[index]
     );
-    localStorage.setItem(dayNamesStorageKey, JSON.stringify(names));
+
+    try {
+      localStorage.setItem(dayNamesStorageKey, JSON.stringify(names));
+    } catch {
+      const submitButton = form.querySelector(".submit-button");
+      submitButton.textContent = "No se pudo guardar";
+      return;
+    }
+
+    dayNames = names;
     dialog.close();
 
     nav.querySelectorAll("[data-day-index]").forEach((link) => {
