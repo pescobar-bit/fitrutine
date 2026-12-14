@@ -443,12 +443,12 @@ body > section > article a { color: var(--accent); text-underline-offset: 3px; }
 }
 
 @media (max-width: 600px) {
-  .day-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-  .day-nav a { min-width: 0; padding: 8px 4px; overflow-wrap: anywhere; }
+  .day-nav { display: grid; grid-template-columns: 1fr; gap: 4px; }
+  .day-nav a { width: 100%; min-width: 0; padding: 10px 12px; overflow-wrap: anywhere; }
   .day-nav > button, .day-nav-actions { grid-column: 1 / -1; }
-  .day-nav > button { justify-self: center; min-width: min(100%, 220px); }
-  .day-nav-actions { width: 100%; flex-basis: auto; }
-  .day-nav-actions button { min-width: min(100%, 220px); }
+  .day-nav > button { width: 100%; min-height: 42px; }
+  .day-nav-actions { display: grid; grid-template-columns: 1fr; width: 100%; flex-basis: auto; gap: 4px; }
+  .day-nav-actions button { width: 100%; min-height: 42px; }
 }
 
 @media (max-width: 480px) {
