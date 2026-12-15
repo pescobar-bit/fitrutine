@@ -1,12 +1,14 @@
 <!DOCTYPE html>
 <html lang="ca">
 <head>
+    <!-- Página de reserva en catalán; comparte la hoja de estilos global. -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="css/styles.css">
     <title>CV - Pol Escobar Juarez</title>
 </head>
 <body>
+  <!-- Cabecera de la página de contacto y elemento gráfico del perfil. -->
   <div class="site-header-wrap">
     <header class="site-title-header" aria-label="Capçalera de Pontons">
       <h2>Pol Escobar Juarez</h2>
@@ -16,9 +18,11 @@
     </header>
   </div>
 
+  <!-- Agrupa el formulario para mantener su anchura y espaciado comunes. -->
   <section>
   <article>
     <form class="contact-form" action="gracies.html">
+      <!-- Datos personales con validación HTML para detectar errores antes del envío. -->
       <fieldset>
         <legend>Dades del client</legend>
 
@@ -47,6 +51,7 @@
         </div>
       </fieldset>
 
+      <!-- Selección excluyente del tipo de cliente mediante botones de radio. -->
       <fieldset>
         <legend>Tipus de client</legend>
         <div class="opcions-formulari">
@@ -57,6 +62,7 @@
         </div>
       </fieldset>
 
+      <!-- Preferencias del recorrido; los campos required y sus restricciones validan la entrada. -->
       <fieldset>
         <legend>Imprescindibles per a la ruta</legend>
 
@@ -94,6 +100,7 @@
         </div>
       </fieldset>
 
+      <!-- Acciones distintas: enviar los datos o restablecer los campos del formulario. -->
       <div class="botons-formulari">
         <button type="submit">Enviar formulari</button>
         <button type="reset">Esborrar formulari</button>

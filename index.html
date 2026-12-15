@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <!-- Define metadatos de entrada; la redirección mantiene dia-1 como inicio de la PWA. -->
   <meta charset="UTF-8">
   <meta name="description" content="FitRutine, registro de entrenamientos">
   <meta http-equiv="refresh" content="0; url=dia-1.html">
@@ -9,11 +10,13 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="img/icons/icon-192.png">
   <title>FitRutine</title>
+  <!-- Redirige inmediatamente con JavaScript y conserva un enlace alternativo debajo. -->
   <script>
     window.location.replace("dia-1.html");
   </script>
 </head>
 <body>
+  <!-- Enlace de respaldo para navegadores sin JavaScript o con la redirección bloqueada. -->
   <a href="dia-1.html">Abrir FitRutine</a>
 </body>
 </html>

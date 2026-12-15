@@ -1,4 +1,7 @@
+// Cambia este identificador cuando se necesite invalidar toda la caché instalada.
 const CACHE_NAME = "fitrutine-v1";
+
+// Archivos esenciales que se precargan para que la PWA abra sin conexión.
 const CACHE_URLS = [
   "./",
   "./index.html",
@@ -16,6 +19,7 @@ const CACHE_URLS = [
   "./img/icons/icon-maskable-512.png"
 ];
 
+// Precarga los recursos antes de instalar el worker y toma el control enseguida.
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHE_URLS))
@@ -23,6 +27,7 @@ self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
 
+// Elimina las cachés de versiones antiguas y controla las pestañas abiertas.
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((names) => Promise.all(
@@ -33,6 +38,7 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Deja pasar peticiones de API externas y aplica caché solo a recursos propios.
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
@@ -56,6 +62,7 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
+// Prioriza la red para las páginas y recurre a la copia local si no hay conexión.
 async function networkFirstPages(request) {
   const cache = await caches.open(CACHE_NAME);
   try {
@@ -71,6 +78,7 @@ async function networkFirstPages(request) {
   }
 }
 
+// Devuelve rápidamente CSS/JS almacenado y actualiza la copia desde la red.
 async function staleWhileRevalidate(request) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(request);

@@ -7,12 +7,14 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-// Configuración compartida y nombres usados si todavía no hay nombres personalizados.
+// La primera clave guarda los nombres en este navegador; la segunda recuerda a qué cuenta pertenecen.
 const dayNamesStorageKey = "fitrutine.dayNames.v1";
+const dayNamesOwnerStorageKey = "fitrutine.dayNames.owner.v1";
+// Se usan solo cuando todavía no hay una preferencia personalizada que recuperar.
 const defaultDayNames = ["Día 1", "Día 2", "Día 3", "Día 4", "Día 5"];
 
-// Inicializa navegación, sesión y copias antes de construir el resto de la página.
-setupEditableDayNames();
+// Prepara preferencias antes de la sesión para mostrar una interfaz usable mientras carga Supabase.
+const synchronizeDayNames = setupEditableDayNames();
 setupWorkoutBackupControls();
 
 // Agrupa en el mismo contenedor todas las acciones secundarias del menú.
@@ -46,6 +48,7 @@ const routineList = document.querySelector("#routine-list");
 const routineMessage = document.querySelector("#routine-message");
 const routineStorageKey = `fitrutine.routine.v1.${workoutDay}`;
 const workoutDayKeys = ["chest-back", "legs", "arms-shoulders", "day-4", "day-5"];
+// La selección comienza en el día actual y se amplía solo si el usuario combina otros días.
 const selectedHistoryDays = new Set([workoutDay]);
 let allWorkouts = [];
 let workouts = allWorkouts.filter((workout) => workout.day === workoutDay);
@@ -57,9 +60,11 @@ let plannedExercises = loadPlannedExercises();
 let routineSyncPromise = Promise.resolve();
 let loadedRoutineUserId = null;
 
+// Conecta los eventos de autenticación y filtro después de tener disponibles los nodos de la página.
 setupSupabaseAuth();
 setupHistoryDayFilter();
 
+// Propone hoy como fecha inicial y construye el contenido dinámico inicial.
 dateInput.value = new Date().toISOString().slice(0, 10);
 renderSeriesInputs();
 renderWorkouts();
@@ -67,7 +72,7 @@ renderRoutine();
 
 setsInput.addEventListener("input", renderSeriesInputs);
 
-// Convierte los campos del formulario en un objeto y lo guarda al enviarlo.
+// Convierte el formulario dinámico en un registro validado antes de persistirlo.
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!form.reportValidity()) return;
@@ -85,6 +90,7 @@ form.addEventListener("submit", async (event) => {
     date: String(formData.get("date"))
   };
 
+  // Se valida también en JavaScript porque el formulario puede cambiar desde la interfaz.
   const validationError = validateWorkout(workout);
   if (validationError) {
     message.textContent = validationError;
@@ -93,6 +99,7 @@ form.addEventListener("submit", async (event) => {
 
   message.textContent = "Guardando registro...";
   try {
+    // Espera la carga inicial para no insertar y renderizar sobre datos todavía incompletos.
     await workoutLoadPromise;
     const savedWorkout = await saveWorkoutToDatabase(workout);
     allWorkouts.unshift(savedWorkout);
@@ -190,8 +197,10 @@ async function initializeDatabase(userId, generation) {
       .order("created_at", { ascending: false });
     if (error) throw error;
 
+    // Ignora resultados de una sesión anterior si el usuario cambió mientras esperaba la respuesta.
     if (generation !== workoutLoadGeneration) return;
     allWorkouts = data.map((workout) => {
+      // La consulta relacional no garantiza orden; se restaura la posición guardada de cada serie.
       const series = [...workout.workout_sets]
         .sort((first, second) => first.position - second.position)
         .map(({ weight, reps, type }) => ({ weight, reps, type }));
@@ -222,6 +231,7 @@ function loadWorkoutsForSession(session) {
     return Promise.resolve();
   }
 
+  // Reutiliza una carga en curso o completa para evitar peticiones duplicadas en el arranque.
   if (loadedWorkoutUserId === userId) return Promise.resolve();
   if (workoutLoadPromise && workoutLoadUserId === userId) return workoutLoadPromise;
 
@@ -255,6 +265,7 @@ async function saveWorkoutToDatabase(workout, id = null) {
     }));
     const { error: setsError } = await supabaseClient.from("workout_sets").insert(setRows);
     if (setsError) {
+      // Si falla la segunda inserción, borra la cabecera para no dejar un entrenamiento incompleto.
       const { error: rollbackError } = await supabaseClient.from("workouts").delete().eq("id", savedWorkout.id);
       if (rollbackError) {
         throw new Error(`${setsError.message} Además, no se pudo borrar el registro incompleto: ${rollbackError.message}`);
@@ -346,6 +357,7 @@ async function exportWorkoutsToJson(days = null, statusTarget = message) {
   statusTarget.textContent = "Preparando la exportación...";
   try {
     const databaseWorkouts = [];
+    // Lee en lotes para superar el límite de filas que devuelve una sola consulta de Supabase.
     for (let offset = 0; ; offset += 1000) {
       let query = supabaseClient
         .from("workouts")
@@ -455,6 +467,7 @@ function showMonthlyTrainingReminder(userId) {
 
 // Lee una copia JSON, valida sus registros y guarda los que todavía no existen.
 async function importWorkoutsFromJsonFile(file) {
+  // Limita memoria y tiempo de análisis antes de leer el archivo completo.
   if (file.size > 2 * 1024 * 1024) {
     message.textContent = "El archivo supera el límite de 2 MB.";
     return;
@@ -474,6 +487,7 @@ async function importWorkoutsFromJsonFile(file) {
       else invalidCount += 1;
     });
 
+    // Comprueba duplicados en lotes para evitar insertar IDs que ya existen en la cuenta.
     const existingIds = new Set();
     const idsToCheck = [...new Set(validWorkouts.map(({ id }) => id))];
     for (let offset = 0; offset < idsToCheck.length; offset += 500) {
@@ -483,6 +497,7 @@ async function importWorkoutsFromJsonFile(file) {
       data.forEach(({ id }) => existingIds.add(id));
     }
 
+    // Inserta solo los registros nuevos y actualiza el conjunto para evitar duplicados dentro del archivo.
     for (const workout of validWorkouts) {
       if (existingIds.has(workout.id)) {
         duplicateCount += 1;
@@ -502,10 +517,12 @@ async function importWorkoutsFromJsonFile(file) {
 
 // Comprueba que un registro importado tenga fechas, series y valores válidos.
 function validateImportedWorkout(record) {
+  // Rechaza estructuras extrañas antes de acceder a propiedades o confiar en valores del JSON.
   if (!record || typeof record !== "object" || Array.isArray(record)) return null;
   if (typeof record.id !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(record.id)) return null;
   if (typeof record.day !== "string" || !record.day.trim()) return null;
   if (typeof record.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(record.date)) return null;
+  // Verifica que la fecha exista realmente; la expresión regular por sí sola aceptaría fechas imposibles.
   const parsedDate = new Date(`${record.date}T00:00:00.000Z`);
   if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== record.date) return null;
   if (!Array.isArray(record.series) || record.series.length === 0) return null;
@@ -539,6 +556,7 @@ function importSummary(importedCount, duplicateCount, invalidCount) {
 // Actualiza estadísticas e historial según el día actual y los días seleccionados.
 function renderWorkouts() {
   historyList.replaceChildren();
+  // El resumen corresponde al día actual; el historial puede combinar varios días elegidos.
   const historyWorkouts = allWorkouts.filter((workout) => selectedHistoryDays.has(workout.day));
   document.querySelector("#stat-records").textContent = String(workouts.length);
   document.querySelector("#stat-exercises").textContent = String(new Set(workouts.map(({ exercise }) => exercise.toLowerCase())).size);
@@ -593,6 +611,7 @@ function setupHistoryDayFilter() {
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.dataset.historyDay = day;
+    // Solo el día abierto empieza marcado; los demás se añaden a petición del usuario.
     checkbox.checked = day === workoutDay;
     label.append(checkbox, document.createTextNode(link.textContent));
     filter.append(label);
@@ -624,6 +643,7 @@ function setupHistoryDayFilter() {
 // Recupera del navegador la rutina guardada para el día actual.
 function loadPlannedExercises() {
   try {
+    // Una caché ausente o corrupta no debe impedir que el resto de la página arranque.
     const savedExercises = JSON.parse(localStorage.getItem(routineStorageKey) || "[]");
     return Array.isArray(savedExercises)
       ? savedExercises.filter((exercise) => typeof exercise === "string" && exercise.trim()).map((exercise) => exercise.trim())
@@ -670,10 +690,12 @@ async function loadRoutineFromDatabase(session) {
   if (error) throw error;
 
   if (data) {
+    // La versión remota prevalece para compartir la misma rutina en otros dispositivos.
     plannedExercises = Array.isArray(data.exercises)
       ? data.exercises.filter((exercise) => typeof exercise === "string" && exercise.trim()).map((exercise) => exercise.trim())
       : [];
   } else if (plannedExercises.length) {
+    // Migra la copia local antigua solo si el usuario aún no tiene una rutina remota para este día.
     await saveRoutineToDatabase();
   }
 
@@ -895,7 +917,7 @@ function formatWeight(weight) {
   return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 }).format(weight);
 }
 
-// Gestiona el inicio y cierre de sesión mediante Supabase.
+// Gestiona el inicio/cierre de sesión y sincroniza los datos asociados a cada cuenta.
 function setupSupabaseAuth() {
   const nav = document.querySelector(".day-nav");
   const loginDialog = document.querySelector("#login-dialog");
@@ -926,12 +948,14 @@ function setupSupabaseAuth() {
     if (!loginDialog.open) loginDialog.showModal();
   }
 
-  // Comprueba si ya existe una sesion guardada por Supabase.
+  // Recupera una sesión existente para no pedir credenciales en cada visita.
   (async () => {
     try {
       const { data, error } = await supabaseClient.auth.getSession();
       if (error) throw error;
       updateAuthState(data.session);
+      // Descarga preferencias remotas antes de continuar con las rutinas de la cuenta.
+      await synchronizeDayNames(data.session);
       loadWorkoutsForSession(data.session);
       synchronizeRoutine(data.session);
     } catch (error) {
@@ -939,10 +963,12 @@ function setupSupabaseAuth() {
     }
   })();
 
-  // Reacciona a inicio, cierre y cambios automaticos de sesion.
+  // Reacciona a inicio, cierre y renovación automática sin bloquear el callback de Auth.
   supabaseClient.auth.onAuthStateChange((event, session) => {
     updateAuthState(session);
+    // La microtarea deja que Supabase termine su callback interno antes de hacer consultas nuevas.
     queueMicrotask(() => {
+      synchronizeDayNames(session);
       synchronizeRoutine(session);
       if (event === "INITIAL_SESSION" || event === "SIGNED_IN") {
         loadWorkoutsForSession(session);
@@ -982,80 +1008,35 @@ function setupSupabaseAuth() {
   });
 }
 
-// Carga los nombres personalizados de los días y configura su edición.
+// Carga los nombres locales primero y devuelve la función que los sincroniza tras autenticar.
 function setupEditableDayNames() {
   const nav = document.querySelector(".day-nav");
-  if (!nav) return;
+  if (!nav) return () => Promise.resolve();
 
+  // Este indicador distingue una preferencia guardada de los valores por defecto de una instalación nueva.
+  let hasSavedLocalNames = false;
   let dayNames;
   try {
+    // Se conserva una lista válida incluso si coincide con nombres antiguos conocidos: podría ser intencional.
     const storedNames = JSON.parse(localStorage.getItem(dayNamesStorageKey) || "[]");
-    const legacyNames = ["Pecho y espalda", "Pierna", "Brazo y hombro", "Día 4", "Día 5"];
-    const namesMatchLegacy = Array.isArray(storedNames) && storedNames.length === 5
-      && storedNames.every((name, index) => String(name).trim() === legacyNames[index]);
-
-    dayNames = namesMatchLegacy
-      ? [...defaultDayNames]
-      : (Array.isArray(storedNames) && storedNames.length === 5
-        ? storedNames.map((name, index) => String(name).trim() || defaultDayNames[index])
-        : [...defaultDayNames]);
+    hasSavedLocalNames = Array.isArray(storedNames) && storedNames.length === defaultDayNames.length
+      && storedNames.every((name) => typeof name === "string");
+    dayNames = hasSavedLocalNames ? normalizeDayNames(storedNames) : [...defaultDayNames];
   } catch {
     dayNames = [...defaultDayNames];
   }
 
-  nav.querySelectorAll("[data-day-index]").forEach((link) => {
-    const index = Number(link.dataset.dayIndex);
-    link.textContent = dayNames[index];
-  });
-
   const pageTitle = document.querySelector("#page-title");
   const dashboard = document.querySelector(".dashboard");
-  if (pageTitle && dashboard) {
-    const pageIndex = Number(dashboard.dataset.dayIndex);
-    if (Number.isInteger(pageIndex)) {
-      pageTitle.replaceChildren(document.createTextNode(dayNames[pageIndex]), document.createElement("span"));
-      pageTitle.lastElementChild.textContent = ".";
-    }
-  }
+  let namesMessage;
+  // Evita pedir la misma preferencia más de una vez durante el arranque de Auth.
+  let syncUserId = null;
+  let syncPromise = Promise.resolve();
 
-  document.title = `FitRutine | ${dayNames[Number(document.querySelector(".dashboard")?.dataset.dayIndex)] || "Entrenamiento"}`;
-
-  const editButton = nav.querySelector("#edit-day-names");
-  const dialog = document.querySelector("#day-names-dialog");
-  if (editButton) ensureNavActions(nav).append(editButton);
-  if (!editButton || !dialog) return;
-
-  const form = dialog.querySelector("#day-names-form");
-  dialog.querySelector("[data-close-dialog]").addEventListener("click", () => dialog.close());
-
-  editButton.addEventListener("click", () => {
-    form.querySelectorAll(".day-name-fields input").forEach((input, index) => {
-      input.value = dayNames[index];
-    });
-    form.querySelector(".submit-button").textContent = "Guardar nombres";
-    dialog.showModal();
-  });
-
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const names = [...form.querySelectorAll(".day-name-fields input")].map((input, index) =>
-      input.value.trim() || defaultDayNames[index]
-    );
-
-    try {
-      localStorage.setItem(dayNamesStorageKey, JSON.stringify(names));
-    } catch {
-      const submitButton = form.querySelector(".submit-button");
-      submitButton.textContent = "No se pudo guardar";
-      return;
-    }
-
-    dayNames = names;
-    dialog.close();
-
+  // Actualiza menú, título principal y título de pestaña desde una única lista.
+  function applyDayNames(names) {
     nav.querySelectorAll("[data-day-index]").forEach((link) => {
-      const index = Number(link.dataset.dayIndex);
-      link.textContent = names[index];
+      link.textContent = names[Number(link.dataset.dayIndex)];
     });
 
     if (pageTitle && dashboard) {
@@ -1063,10 +1044,146 @@ function setupEditableDayNames() {
       if (Number.isInteger(pageIndex)) {
         pageTitle.replaceChildren(document.createTextNode(names[pageIndex]), document.createElement("span"));
         pageTitle.lastElementChild.textContent = ".";
-        document.title = `FitRutine | ${names[pageIndex]}`;
       }
     }
+
+    document.title = `FitRutine | ${names[Number(dashboard?.dataset.dayIndex)] || "Entrenamiento"}`;
+  }
+
+  // Mantiene la interfaz funcional sin red y prepara la lista para migrarla si hace falta.
+  function saveNamesLocally(names) {
+    localStorage.setItem(dayNamesStorageKey, JSON.stringify(names));
+    dayNames = names;
+    hasSavedLocalNames = true;
+    applyDayNames(names);
+  }
+
+  // Persiste una lista en la fila de preferencias propia del usuario autenticado.
+  async function saveNamesToDatabase(names, session) {
+    const { error } = await supabaseClient.from("user_preferences").upsert({
+      user_id: session.user.id,
+      day_names: names,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "user_id" });
+    if (error) throw error;
+    localStorage.setItem(dayNamesOwnerStorageKey, session.user.id);
+  }
+
+  // El servidor es la fuente compartida; la copia local solo migra si no hay valor remoto.
+  async function synchronizeNames(session) {
+    const userId = session?.user?.id;
+    if (!userId) {
+      syncUserId = null;
+      return;
+    }
+    if (syncUserId === userId) return syncPromise;
+
+    syncUserId = userId;
+    syncPromise = (async () => {
+      const { data, error } = await supabaseClient
+        .from("user_preferences")
+        .select("day_names")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (error) throw error;
+
+      if (data) {
+        // Prioriza la preferencia de la cuenta para corregir dispositivos con una caché desactualizada.
+        const remoteNames = normalizeDayNames(data.day_names);
+        if (!remoteNames) throw new Error("La configuración de nombres de días guardada en Supabase no es válida.");
+        saveNamesLocally(remoteNames);
+        localStorage.setItem(dayNamesOwnerStorageKey, userId);
+        return;
+      }
+
+      // No se migra una preferencia etiquetada como perteneciente a otra cuenta.
+      const localOwnerId = localStorage.getItem(dayNamesOwnerStorageKey);
+      const canMigrateLocalNames = hasSavedLocalNames && (!localOwnerId || localOwnerId === userId);
+      if (canMigrateLocalNames) {
+        // Solo una configuración previamente guardada se puede subir: los valores por defecto no pisan datos.
+        await saveNamesToDatabase(dayNames, session);
+        return;
+      }
+
+      dayNames = [...defaultDayNames];
+      applyDayNames(dayNames);
+    })().catch((error) => {
+      // Permite reintentar en la siguiente llamada y muestra el error en la interfaz.
+      syncUserId = null;
+      const errorMessage = error.message || "No se pudieron sincronizar los nombres de los días.";
+      if (namesMessage) namesMessage.textContent = `No se pudieron sincronizar los nombres: ${errorMessage}`;
+      const formMessage = document.querySelector("#form-message");
+      if (formMessage) formMessage.textContent = errorMessage;
+    });
+
+    return syncPromise;
+  }
+
+  applyDayNames(dayNames);
+
+  const editButton = nav.querySelector("#edit-day-names");
+  const dialog = document.querySelector("#day-names-dialog");
+  if (editButton) ensureNavActions(nav).append(editButton);
+  if (!editButton || !dialog) return synchronizeNames;
+
+  const form = dialog.querySelector("#day-names-form");
+  // Informa si la copia remota falla, aunque los nombres sigan guardados localmente.
+  namesMessage = document.createElement("p");
+  namesMessage.className = "form-message";
+  namesMessage.setAttribute("role", "status");
+  namesMessage.setAttribute("aria-live", "polite");
+  form.append(namesMessage);
+  dialog.querySelector("[data-close-dialog]").addEventListener("click", () => dialog.close());
+
+  editButton.addEventListener("click", () => {
+    namesMessage.textContent = "";
+    form.querySelectorAll(".day-name-fields input").forEach((input, index) => {
+      input.value = dayNames[index];
+    });
+    form.querySelector(".submit-button").textContent = "Guardar nombres";
+    dialog.showModal();
   });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const names = [...form.querySelectorAll(".day-name-fields input")].map((input, index) =>
+      input.value.trim() || defaultDayNames[index]
+    );
+
+    // Guarda primero en el dispositivo para no perder la edición si no hay conexión.
+    try {
+      saveNamesLocally(names);
+    } catch {
+      namesMessage.textContent = "No se pudieron guardar los nombres en este dispositivo.";
+      return;
+    }
+
+    // Si hay sesión, confirma también la escritura remota antes de cerrar el diálogo.
+    try {
+      const { data, error } = await supabaseClient.auth.getSession();
+      if (error) throw error;
+      if (data.session?.user?.id) {
+        await saveNamesToDatabase(names, data.session);
+      } else {
+        localStorage.removeItem(dayNamesOwnerStorageKey);
+      }
+      namesMessage.textContent = data.session
+        ? "Nombres guardados y sincronizados con tu cuenta."
+        : "Nombres guardados en este dispositivo. Inicia sesión para sincronizarlos.";
+      dialog.close();
+    } catch (error) {
+      namesMessage.textContent = `Guardados en este dispositivo, pero no se pudieron sincronizar: ${error.message || "error desconocido."}`;
+    }
+  });
+
+  return synchronizeNames;
+}
+
+function normalizeDayNames(names) {
+  // Rechaza estructuras inesperadas antes de usar datos recibidos desde JSON o la base de datos.
+  if (!Array.isArray(names) || names.length !== defaultDayNames.length
+    || !names.every((name) => typeof name === "string")) return null;
+  return names.map((name, index) => name.trim() || defaultDayNames[index]);
 }
 
 // Convierte una fecha AAAA-MM-DD a un formato legible en español.

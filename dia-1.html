@@ -2,6 +2,7 @@
 <html lang="es">
 
 <head>
+  <!-- Define codificación, adaptación móvil, estilos y scripts compartidos de entrenamiento. -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="css/styles.css">
@@ -32,6 +33,7 @@
     <a href="dia-5.html" data-day-index="4">Día 5</a>
     <button id="edit-day-names" type="button" aria-label="Personalizar nombres de los días">Editar días</button>
   </nav>
+  <!-- Los diálogos se separan de la navegación para poder abrirse como modales accesibles. -->
   <dialog id="day-names-dialog" class="day-names-dialog" aria-labelledby="day-names-title">
     <form id="day-names-form">
       <div class="dialog-heading">
@@ -71,6 +73,7 @@
       <p class="intro-copy">Registra tus cargas y sigue tu progreso en cada entrenamiento.</p>
     </section>
 
+    <!-- Resume el progreso del día; script.js actualiza estos valores desde los registros. -->
     <section class="stats" aria-label="Resumen de tus registros">
       <article class="stat">
         <span class="stat-label">REGISTROS</span>
@@ -87,6 +90,7 @@
     </section>
 
     <!-- Esta sección guarda localmente la rutina planificada de este día. -->
+    <!-- Rutina planificada: sus cambios se guardan por separado de los entrenamientos hechos. -->
     <section class="panel routine-panel" aria-labelledby="routine-title">
       <div class="panel-heading">
         <div><p class="eyebrow">PLANIFICACIÓN</p><h2 id="routine-title">Mi rutina</h2></div>
@@ -104,6 +108,7 @@
     </section>
 
     <!-- Dos columnas: formulario de registro e historial de entrenamientos. -->
+    <!-- Separa la captura de un entrenamiento del historial ya guardado. -->
     <div class="content-grid">
       <section class="panel form-panel" aria-labelledby="form-title">
         <div class="panel-heading">
@@ -147,6 +152,7 @@
     </div>
   </main>
 
+  <!-- Datos de contacto comunes al pie de las páginas de entrenamiento. -->
   <footer class="site-footer"><span>Pol Escobar Juarez</span><a href="mailto:polescobar146@gmail.com">polescobar146@gmail.com</a><a href="tel:+34683328987">+34&nbsp;683&nbsp;32&nbsp;89&nbsp;87</a></footer>
 
 </body>

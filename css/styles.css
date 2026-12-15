@@ -1,21 +1,22 @@
 /* Variables globales: colores, tipografía y tema oscuro compartido por la web. */
 :root {
   color-scheme: dark;
-  font-family: "Bahnschrift", "Arial Narrow", sans-serif;
+  font-family: "Bahnschrift", "Arial Narrow", "Segoe UI", sans-serif;
   color: #f4f4f1;
   background: #090909;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --background: #090909;
-  --surface: #121212;
-  --border: #2a2a2a;
-  --muted: #92928d;
+  --background: #0a0c09;
+  --surface: #131711;
+  --border: #293025;
+  --muted: #9a9f94;
   --accent: #c8fa45;
   --danger: #ff887d;
 }
 
 * { box-sizing: border-box; }
 
+/* El fondo y la altura mínima mantienen contraste y ocupan la pantalla completa. */
 body {
   min-width: 320px;
   min-height: 100vh;
@@ -26,7 +27,7 @@ body {
 
 button, input, select { font: inherit; }
 
-/* Cabecera superior con marca y descripción. */
+/* Cabecera de marca: alinea el logotipo y el mensaje sin depender del contenido. */
 .topbar {
   display: flex;
   align-items: center;
@@ -59,7 +60,7 @@ button, input, select { font: inherit; }
   font-weight: 900;
 }
 
-/* Primera fila: enlaces de días. Segunda fila: acciones secundarias. */
+/* La navegación separa los cinco destinos de las acciones que JavaScript añade. */
 .day-nav {
   display: flex;
   flex-wrap: wrap;
@@ -105,6 +106,7 @@ button, input, select { font: inherit; }
   cursor: pointer;
 }
 
+/* Estilos compartidos por el editor, el login y el recordatorio mensual modal. */
 .day-names-dialog {
   width: min(520px, calc(100% - 32px));
   padding: 0;
@@ -132,7 +134,7 @@ button, input, select { font: inherit; }
   letter-spacing: 0.11em;
 }
 
-/* Contenedor central que limita el ancho y separa el contenido de la cabecera. */
+/* Limita el ancho de lectura y centra la vista principal en pantallas amplias. */
 .dashboard {
   width: min(1160px, calc(100% - 48px));
   margin: 0 auto;
@@ -153,6 +155,7 @@ h1 {
 h1 span { color: var(--accent); }
 .intro-copy { margin: 0; color: #a8a8a3; }
 
+/* Tres métricas comparables en una fila; los separadores los añade cada estadística. */
 .stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -168,6 +171,7 @@ h1 span { color: var(--accent); }
 .stat strong small { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
 .stat-highlight strong { color: var(--accent); }
 
+/* El formulario y el historial comparten una cuadrícula que se apila en móvil. */
 .content-grid {
   display: grid;
   grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.5fr);
@@ -196,6 +200,7 @@ h1 span { color: var(--accent); }
 .form-panel { padding: 24px; }
 .history-panel { padding: 24px 24px 8px; }
 
+/* Encabezados y campos se comparten entre los paneles para darles jerarquía uniforme. */
 .panel-heading {
   display: flex;
   align-items: center;
@@ -229,6 +234,7 @@ h1 span { color: var(--accent); }
 .field input:focus, .field select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgb(200 250 69 / 14%); }
 input[type="date"] { color-scheme: dark; }
 
+/* Cada fila representa una serie independiente y puede reconstruirse desde JavaScript. */
 .series-input-area { display: grid; gap: 10px; }
 .series-heading { margin: 0; color: #d5d5d0; font-size: 0.84rem; font-weight: 650; }
 .series-input-list { display: grid; gap: 10px; }
@@ -278,6 +284,7 @@ input[type="date"] { color-scheme: dark; }
 .submit-button:focus-visible, .delete-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .form-message { min-height: 1.2em; margin: -7px 0 0; color: var(--accent); font-size: 0.8rem; }
 
+/* Controles del historial, estados vacíos y entradas agrupadas por fecha. */
 .history-list { min-height: 150px; }
 .history-day-filter {
   display: flex;
@@ -336,6 +343,7 @@ input[type="date"] { color-scheme: dark; }
 
 .delete-button:hover { border-color: #b65b55; color: var(--danger); }
 
+/* Pie común y estilos complementarios de las páginas de contacto y agradecimiento. */
 .site-footer {
   display: flex;
   justify-content: space-between;
@@ -435,6 +443,7 @@ body > section > article a { color: var(--accent); text-underline-offset: 3px; }
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Reduce columnas y espacio horizontal antes de que los paneles queden demasiado estrechos. */
 @media (max-width: 760px) {
   .dashboard { width: min(100% - 32px, 560px); padding: 42px 0 54px; }
   .routine-form { grid-template-columns: 1fr; }
@@ -442,6 +451,7 @@ body > section > article a { color: var(--accent); text-underline-offset: 3px; }
   .content-grid { grid-template-columns: 1fr; gap: 16px; }
 }
 
+/* Reglas móviles base; la variante posterior sustituye esta cuadrícula por un menú desplazable. */
 @media (max-width: 600px) {
   .day-nav { display: grid; grid-template-columns: 1fr; gap: 4px; }
   .day-nav a { width: 100%; min-width: 0; padding: 10px 12px; overflow-wrap: anywhere; }
@@ -451,6 +461,7 @@ body > section > article a { color: var(--accent); text-underline-offset: 3px; }
   .day-nav-actions button { width: 100%; min-height: 42px; }
 }
 
+/* Ajustes para teléfonos estrechos: tipografía, estadísticas y formularios más compactos. */
 @media (max-width: 480px) {
   .topbar { min-height: 62px; padding: 0 16px; }
   .topbar-note { font-size: 0.58rem; }
@@ -475,6 +486,270 @@ body > section > article a { color: var(--accent); text-underline-offset: 3px; }
   .botons-formulari button { width: 100%; }
 }
 
+/* Respeta la preferencia del sistema para evitar movimiento innecesario. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+}
+
+/* Acabado visual compartido: superficies suaves y navegación más clara. */
+body {
+  background:
+    radial-gradient(ellipse at 82% 0%, rgb(101 127 49 / 12%), transparent 34rem),
+    radial-gradient(ellipse at 10% 18%, rgb(200 250 69 / 5%), transparent 30rem),
+    var(--background);
+}
+
+.topbar {
+  position: relative;
+  min-height: 76px;
+  border-color: rgb(255 255 255 / 7%);
+  background: rgb(12 15 10 / 90%);
+}
+
+.brand { gap: 12px; letter-spacing: 0.12em; }
+.brand-mark {
+  border-radius: 10px;
+  box-shadow: 0 0 24px rgb(200 250 69 / 16%);
+}
+.topbar-note { letter-spacing: 0.15em; }
+
+/* Mantiene los días accesibles al desplazarse y destaca el día actualmente abierto. */
+.day-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 20px;
+  border-color: rgb(255 255 255 / 7%);
+  background: rgb(10 12 9 / 88%);
+  backdrop-filter: blur(16px);
+}
+
+.day-nav > a {
+  min-width: 90px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.day-nav > a:hover {
+  border-color: rgb(255 255 255 / 9%);
+  background: rgb(255 255 255 / 4%);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.day-nav > a[aria-current="page"] {
+  border-color: rgb(200 250 69 / 30%);
+  background: rgb(200 250 69 / 10%);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px rgb(200 250 69 / 5%);
+}
+
+.day-nav > button,
+.day-nav-actions button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid rgb(200 250 69 / 28%);
+  border-radius: 10px;
+  background: rgb(200 250 69 / 7%);
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 750;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.day-nav > button:hover,
+.day-nav-actions button:hover {
+  border-color: var(--accent);
+  background: rgb(200 250 69 / 13%);
+  transform: translateY(-1px);
+}
+
+.day-nav-actions {
+  gap: 8px;
+  padding-top: 10px;
+  border-color: rgb(255 255 255 / 7%);
+}
+
+/* Refuerza la jerarquía de título, métricas y paneles sin cambiar su estructura. */
+.dashboard { padding-top: 64px; }
+.intro { margin-bottom: 36px; }
+.intro .eyebrow { letter-spacing: 0.16em; }
+h1 { letter-spacing: -0.045em; }
+.intro-copy { max-width: 48ch; font-size: 1rem; line-height: 1.7; }
+
+.stats {
+  overflow: hidden;
+  border-color: var(--border);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgb(24 30 20 / 95%), rgb(16 19 14 / 95%));
+  box-shadow: 0 14px 40px rgb(0 0 0 / 16%);
+}
+
+.stat { min-height: 122px; padding: 24px 26px; }
+.stat-label { letter-spacing: 0.14em; }
+.stat strong { font-size: 2rem; letter-spacing: -0.04em; }
+
+.panel,
+body > section > article {
+  border-color: rgb(255 255 255 / 8%);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgb(22 26 19 / 98%), rgb(16 19 14 / 98%));
+  box-shadow: 0 16px 40px rgb(0 0 0 / 14%);
+}
+
+.routine-panel,
+.form-panel,
+.history-panel { padding: 26px; }
+.routine-panel { margin-bottom: 26px; }
+.panel-heading { margin-bottom: 26px; }
+.panel-heading .eyebrow { letter-spacing: 0.14em; }
+.panel-heading h2 { letter-spacing: -0.025em; }
+.heading-mark { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid rgb(200 250 69 / 18%); border-radius: 12px; background: rgb(200 250 69 / 7%); }
+
+/* Igualan el aspecto y el indicador de foco de campos en formularios distintos. */
+.field input,
+.field select,
+.routine-form input,
+.day-name-fields input,
+.grup-input input:not([type="checkbox"]),
+.grup-input select,
+.series-type-field select {
+  border-color: #343d2e;
+  border-radius: 10px;
+  background: #0d100b;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.field input:focus,
+.field select:focus,
+.routine-form input:focus,
+.day-name-fields input:focus,
+.grup-input input:focus,
+.grup-input select:focus,
+.series-type-field select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(200 250 69 / 11%);
+}
+
+/* Conserva interacciones coherentes en botones, listas y formularios. */
+.routine-add-button,
+.routine-use-button,
+.history-export-button,
+.submit-button,
+.botons-formulari button,
+.monthly-reminder-close,
+.dialog-close,
+.delete-button {
+  border-radius: 10px;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.routine-add-button:hover,
+.routine-use-button:hover,
+.history-export-button:hover:not(:disabled),
+.botons-formulari button:hover,
+.monthly-reminder-close:hover,
+.delete-button:hover { transform: translateY(-1px); }
+
+.routine-item,
+.series-input-row,
+.contact-form fieldset {
+  border-color: rgb(255 255 255 / 8%);
+  border-radius: 12px;
+  background: rgb(10 13 9 / 64%);
+}
+
+.routine-item { padding: 12px 14px; }
+.series-input-row { padding: 14px; }
+.submit-button,
+.routine-add-button,
+.botons-formulari button:not([type="reset"]) {
+  box-shadow: 0 6px 18px rgb(200 250 69 / 10%);
+}
+
+.history-day-filter { border-color: rgb(255 255 255 / 8%); }
+.history-day-filter label { padding: 7px 10px; border: 1px solid rgb(255 255 255 / 7%); border-radius: 999px; background: rgb(255 255 255 / 3%); }
+.entry-weight { border-color: rgb(200 250 69 / 16%); border-radius: 7px; background: rgb(200 250 69 / 5%); }
+.workout-entry { padding: 16px 0; }
+.delete-button { border-radius: 9px; }
+
+.site-footer {
+  border-color: rgb(255 255 255 / 7%);
+  background: rgb(10 12 9 / 55%);
+}
+.site-footer a { color: #b6bdad; text-decoration-color: rgb(182 189 173 / 35%); text-underline-offset: 4px; }
+.site-footer a:hover { color: var(--accent); }
+
+.site-header-wrap {
+  border-color: rgb(255 255 255 / 7%);
+  background: rgb(12 15 10 / 90%);
+}
+.site-crest-header img { border-color: rgb(200 250 69 / 26%); box-shadow: 0 0 28px rgb(200 250 69 / 8%); }
+.contact-form fieldset { border-radius: 12px; }
+.contact-form legend { letter-spacing: 0.02em; }
+.day-names-dialog { overflow: hidden; border-color: #394331; border-radius: 16px; box-shadow: 0 24px 80px rgb(0 0 0 / 55%); }
+
+/* El foco visible permite navegar por teclado sin depender del color del texto. */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* En móvil, el menú se desplaza horizontalmente para no alargar la página. */
+@media (max-width: 600px) {
+  .day-nav {
+    display: flex;
+    justify-content: flex-start;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 10px 14px;
+    scrollbar-width: thin;
+    scrollbar-color: #49543a transparent;
+  }
+  .day-nav > a { flex: 0 0 auto; width: auto; min-width: 78px; padding: 9px 12px; font-size: 0.75rem; }
+  .day-nav > button { flex: 0 0 auto; min-height: 38px; }
+  .day-nav-actions {
+    display: flex;
+    flex: 0 0 auto;
+    width: auto;
+    padding: 0 0 0 8px;
+    border: 0;
+    border-left: 1px solid rgb(255 255 255 / 10%);
+  }
+  .day-nav-actions button { width: auto; min-height: 38px; white-space: nowrap; }
+}
+
+/* Reduce el relleno en teléfonos y conserva espacio para los controles táctiles. */
+@media (max-width: 480px) {
+  .topbar { min-height: 66px; padding: 0 16px; }
+  .topbar-note { font-size: 0.55rem; letter-spacing: 0.1em; }
+  .dashboard { padding-top: 38px; }
+  .stats { border-radius: 13px; }
+  .stat { min-height: 90px; padding: 15px 11px; }
+  .stat-label { font-size: 0.56rem; }
+  .routine-panel,
+  .form-panel,
+  .history-panel { padding: 20px 16px; }
+  .panel-heading { margin-bottom: 20px; }
+  .site-header-wrap { border-radius: 0; }
+}
+
+/* En pantallas táctiles no se simula un hover que el dispositivo no puede mantener. */
+@media (hover: none) {
+  .day-nav > a:hover,
+  .day-nav > button:hover,
+  .day-nav-actions button:hover,
+  .routine-add-button:hover,
+  .routine-use-button:hover,
+  .history-export-button:hover:not(:disabled),
+  .botons-formulari button:hover,
+  .delete-button:hover { transform: none; }
 }

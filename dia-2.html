@@ -2,6 +2,7 @@
 <html lang="es">
 
 <head>
+  <!-- Carga la vista del día con su CSS y los módulos que inicializan Supabase y la interfaz. -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="css/styles.css">
@@ -15,6 +16,7 @@
 </head>
 
 <body>
+  <!-- La marca y el menú son compartidos por todos los días; el actual se marca con aria-current. -->
   <header class="topbar">
     <a class="brand" href="dia-1.html" aria-label="FitRutine, inicio">
       <span class="brand-mark" aria-hidden="true">F</span>
@@ -30,9 +32,11 @@
     <a href="dia-5.html" data-day-index="4">Día 5</a>
     <button id="edit-day-names" type="button" aria-label="Personalizar nombres de los días">Editar días</button>
   </nav>
+  <!-- Diálogos para preferencias de los días y acceso a la cuenta, fuera del flujo principal. -->
   <dialog id="day-names-dialog" class="day-names-dialog" aria-labelledby="day-names-title"><form id="day-names-form"><div class="dialog-heading"><h2 id="day-names-title">Personaliza tus cinco días</h2><button type="button" class="dialog-close" data-close-dialog aria-label="Cerrar">×</button></div><div class="day-name-fields"><label>Día 1<input name="day-name-1" type="text" maxlength="30" required></label><label>Día 2<input name="day-name-2" type="text" maxlength="30" required></label><label>Día 3<input name="day-name-3" type="text" maxlength="30" required></label><label>Día 4<input name="day-name-4" type="text" maxlength="30" required></label><label>Día 5<input name="day-name-5" type="text" maxlength="30" required></label></div><button class="submit-button" type="submit">Guardar nombres</button></form></dialog>
   <dialog id="login-dialog" class="day-names-dialog" aria-labelledby="login-title"><form id="login-form"><div class="dialog-heading"><h2 id="login-title">Iniciar sesión</h2></div><div class="day-name-fields"><label>Email<input id="login-email" name="email" type="email" autocomplete="email" required></label><label>Contraseña<input id="login-password" name="password" type="password" autocomplete="current-password" required></label></div><button class="submit-button" type="submit">Entrar</button><p class="form-message" id="login-message" role="status" aria-live="polite"></p></form></dialog>
 
+  <!-- data-workout-day selecciona datos y data-day-index vincula nombre, menú y título. -->
   <main class="dashboard" data-workout-day="legs" data-day-index="1">
     <section class="intro" aria-labelledby="page-title">
       <p class="eyebrow">DÍA DE ENTRENAMIENTO</p>
@@ -40,12 +44,14 @@
       <p class="intro-copy">Registra tus cargas y sigue tu progreso en cada entrenamiento.</p>
     </section>
 
+    <!-- Estadísticas recalculadas por JavaScript a partir del historial. -->
     <section class="stats" aria-label="Resumen de tus registros">
       <article class="stat"><span class="stat-label">REGISTROS</span><strong id="stat-records">0</strong></article>
       <article class="stat"><span class="stat-label">EJERCICIOS</span><strong id="stat-exercises">0</strong></article>
       <article class="stat stat-highlight"><span class="stat-label">CARGA</span><strong><span id="stat-max">0</span><small> kg</small></strong></article>
     </section>
 
+    <!-- Plan de ejercicios para esta sesión, independiente del registro de sesiones realizadas. -->
     <section class="panel routine-panel" aria-labelledby="routine-title">
       <div class="panel-heading">
         <div><p class="eyebrow">PLANIFICACIÓN</p><h2 id="routine-title">Mi rutina</h2></div>
@@ -62,6 +68,7 @@
       <div class="routine-list" id="routine-list" aria-live="polite"></div>
     </section>
 
+    <!-- Formulario para registrar una sesión y listado de su historial. -->
     <div class="content-grid">
       <section class="panel form-panel" aria-labelledby="form-title">
         <div class="panel-heading">

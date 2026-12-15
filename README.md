@@ -20,7 +20,7 @@ Autor: Pol Escobar Juarez
 
 ### Nombres editables de los días
 
-Los nombres personalizados se leen de `localStorage` al cargar cada página y se guardan al enviar el formulario de **Editar días**.
+Los nombres personalizados se sincronizan con Supabase para la cuenta iniciada y se guardan también en `localStorage` como caché local. Al iniciar sesión en otro dispositivo, se cargan los nombres de la cuenta. Si todavía no hay preferencias remotas, una lista personalizada local se migra; un dispositivo nuevo con los nombres por defecto no sobrescribe la configuración.
 
 Clave utilizada:
 
@@ -35,29 +35,22 @@ La función `setupEditableDayNames()` de `js/script.js` realiza estos pasos:
 3. Sustituye el texto de los enlaces según su `data-day-index`.
 4. Cambia también el título de la página y el título de la pestaña.
 5. Al pulsar el botón, coloca los nombres actuales dentro de los campos del diálogo.
-6. Al guardar, limpia espacios vacíos, usa nombres predeterminados si corresponde y escribe la lista JSON en `localStorage`.
-7. Actualiza inmediatamente `dayNames`, los enlaces y el título sin recargar.
+6. Al guardar, limpia espacios vacíos, actualiza la caché local y, si hay una sesión activa, sincroniza la lista con Supabase.
+7. Al iniciar sesión, descarga las preferencias de la cuenta; los nombres personalizados locales se migran si aún no existen preferencias remotas.
+8. Actualiza inmediatamente los enlaces y el título sin recargar.
 
-La corrección principal fue añadir `dayNames = names` después del guardado. Antes, la interfaz visual podía cambiar, pero la variable interna conservaba los nombres antiguos y el diálogo podía mostrarlos al volver a abrirse.
+La tabla `user_preferences` almacena una lista de cinco nombres por cuenta. El esquema y las políticas RLS están en `supabase-schema.sql`.
 
 Los diálogos de todas las páginas tienen `aria-labelledby` y un título identificado por `id`, como `day-names-title` o `login-title`. Esto soluciona los errores de accesibilidad de los elementos `<dialog>`.
 
-### Menú vertical en móvil
+### Menú en móvil
 
-La media query `@media (max-width: 600px)` de `css/styles.css` cambia `.day-nav` a una cuadrícula de una sola columna.
+En pantallas estrechas, la navegación mantiene los días en una fila desplazable horizontalmente, de modo que no ocupa toda la altura de la página.
 
-El resultado móvil es:
+El menú muestra:
 
 ```text
-Día 1
-Día 2
-Día 3
-Día 4
-Día 5
-Editar días
-Exportar
-Importar
-Cerrar sesión
+Día 1 · Día 2 · Día 3 · Día 4 · Día 5 · Editar días · Exportar · Importar · Cerrar sesión
 ```
 
 **Cerrar sesión** puede no aparecer si todavía no existe una sesión iniciada.
@@ -76,19 +69,8 @@ Fragmento principal del CSS:
 ```css
 @media (max-width: 600px) {
   .day-nav {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-
-  .day-nav-actions {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-
-  .day-nav a,
-  .day-nav > button,
-  .day-nav-actions button {
-    width: 100%;
+    display: flex;
+    overflow-x: auto;
   }
 }
 ```
@@ -185,10 +167,11 @@ La aplicación actual usa las tablas siguientes:
 - `workouts`: `id`, `day`, `exercise`, `date`, `created_at`.
 - `workout_sets`: `id`, `workout_id`, `position`, `weight`, `reps`, `type`.
 - `routine_plans`: `user_id`, `day`, `exercises` (JSON), `updated_at`.
+- `user_preferences`: `user_id`, `day_names` (JSON), `updated_at`.
 
 `workout_id` relaciona cada serie con su entrenamiento. Las políticas Row Level Security deben permitir únicamente las operaciones previstas por el usuario autenticado.
 
-Ejecuta una vez el contenido de `supabase-schema.sql` en el SQL Editor de Supabase para crear `routine_plans` y sus políticas RLS. La aplicación sincroniza una rutina por usuario y día; si encuentra una rutina local antigua y todavía no existe una remota para ese día, la migra automáticamente.
+Ejecuta el contenido actualizado de `supabase-schema.sql` en el SQL Editor de Supabase para crear `routine_plans`, `user_preferences` y sus políticas RLS. Si ya ejecutaste una versión anterior, vuelve a ejecutar este archivo para añadir la tabla de preferencias. La aplicación sincroniza las rutinas por usuario y día y los nombres personalizados por cuenta.
 
 ## Rutinas y caché local
 
@@ -202,7 +185,7 @@ fitrutine.routine.v1.day-4
 fitrutine.routine.v1.day-5
 ```
 
-Los nombres personalizados se guardan en `fitrutine.dayNames.v1`. Limpiar los datos del navegador elimina estas preferencias y la caché local, pero no elimina los entrenamientos ni las rutinas almacenados en Supabase.
+Los nombres personalizados se guardan en Supabase y se copian en `fitrutine.dayNames.v1`. Limpiar los datos del navegador elimina la caché local, pero no las preferencias, entrenamientos ni rutinas almacenados en Supabase.
 
 ## Exportar e importar
 
