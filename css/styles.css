@@ -3,14 +3,14 @@
   color-scheme: dark;
   font-family: "Bahnschrift", "Arial Narrow", "Segoe UI", sans-serif;
   color: #f4f4f1;
-  background: #090909;
+  background: #0d100c;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --background: #0a0c09;
-  --surface: #131711;
-  --border: #293025;
-  --muted: #9a9f94;
-  --accent: #c8fa45;
+  --background: #0d100c;
+  --surface: #171c15;
+  --border: #30382d;
+  --muted: #a9b19f;
+  --accent: #c5ee68;
   --danger: #ff887d;
 }
 
@@ -136,7 +136,7 @@ button, input, select { font: inherit; }
 
 /* Limita el ancho de lectura y centra la vista principal en pantallas amplias. */
 .dashboard {
-  width: min(1160px, calc(100% - 48px));
+  width: min(1080px, calc(100% - 48px));
   margin: 0 auto;
   padding: 58px 0 72px;
 }
@@ -174,7 +174,7 @@ h1 span { color: var(--accent); }
 /* El formulario y el historial comparten una cuadrícula que se apila en móvil. */
 .content-grid {
   display: grid;
-  grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.5fr);
+  grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.2fr);
   align-items: start;
   gap: 24px;
 }
@@ -586,7 +586,7 @@ h1 { letter-spacing: -0.045em; }
   overflow: hidden;
   border-color: var(--border);
   border-radius: 16px;
-  background: linear-gradient(135deg, rgb(24 30 20 / 95%), rgb(16 19 14 / 95%));
+  background: linear-gradient(135deg, rgb(28 34 25 / 96%), rgb(18 22 17 / 96%));
   box-shadow: 0 14px 40px rgb(0 0 0 / 16%);
 }
 
@@ -596,9 +596,9 @@ h1 { letter-spacing: -0.045em; }
 
 .panel,
 body > section > article {
-  border-color: rgb(255 255 255 / 8%);
+  border-color: rgb(255 255 255 / 10%);
   border-radius: 16px;
-  background: linear-gradient(145deg, rgb(22 26 19 / 98%), rgb(16 19 14 / 98%));
+  background: linear-gradient(145deg, rgb(26 31 23 / 98%), rgb(19 23 17 / 98%));
   box-shadow: 0 16px 40px rgb(0 0 0 / 14%);
 }
 
@@ -703,28 +703,27 @@ select:focus-visible {
   outline-offset: 3px;
 }
 
-/* En móvil, el menú se desplaza horizontalmente para no alargar la página. */
+/* En móvil, cada destino y acción ocupa su propia fila. */
 @media (max-width: 600px) {
   .day-nav {
-    display: flex;
-    justify-content: flex-start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
     gap: 6px;
-    overflow-x: auto;
+    overflow-x: visible;
     padding: 10px 14px;
-    scrollbar-width: thin;
-    scrollbar-color: #49543a transparent;
   }
-  .day-nav > a { flex: 0 0 auto; width: auto; min-width: 78px; padding: 9px 12px; font-size: 0.75rem; }
-  .day-nav > button { flex: 0 0 auto; min-height: 38px; }
+  .day-nav > a { width: 100%; min-width: 0; padding: 9px 12px; font-size: 0.75rem; }
+  .day-nav > button { width: 100%; min-height: 38px; }
   .day-nav-actions {
-    display: flex;
-    flex: 0 0 auto;
-    width: auto;
-    padding: 0 0 0 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    padding: 8px 0 0;
     border: 0;
-    border-left: 1px solid rgb(255 255 255 / 10%);
+    border-top: 1px solid rgb(255 255 255 / 10%);
   }
-  .day-nav-actions button { width: auto; min-height: 38px; white-space: nowrap; }
+  .day-nav-actions button { width: 100%; min-height: 38px; white-space: normal; }
 }
 
 /* Reduce el relleno en teléfonos y conserva espacio para los controles táctiles. */
